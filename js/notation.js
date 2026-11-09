@@ -161,8 +161,11 @@
       });
       flush();
 
-      // Space notes in proportion to time, so a note's room (and its review
-      // block) shows its length. A lone whole-bar rest stays centred.
+      // With the count shown, space notes in proportion to time so they sit over
+      // their syllables. Without it, give every note the same room, so the
+      // spacing doesn't hint at lengths (as on printed music) and the eye has
+      // to read the note values. A lone whole-bar rest stays centred.
+      const even = !count;
       const area = stave.getNoteEndX() - stave.getNoteStartX() - NOTE_PAD;
       const lone = bar.length === 1 && bar[0].rest;
       const voice = new VF.Voice({ num_beats: meter.num, beat_value: meter.den })
@@ -170,13 +173,27 @@
         .addTickables(notes);
       let startX; // x of the bar's first time slot; time runs linearly from here
       let sx;     // position (units in the bar) → x on the page
+      let anchors; // unit → x, piecewise linear (one piece per note when spaced evenly)
       if (!chart) {
         new VF.Formatter().joinVoices([voice]).formatToStave([voice], stave);
-        if (!lone) bar.forEach((e, i) => notes[i].getTickContext().setX((e.pos / meter.units) * area));
+        const slot = (i) => (even ? i / bar.length : bar[i].pos / meter.units) * area;
+        if (!lone) bar.forEach((e, i) => notes[i].getTickContext().setX(slot(i)));
         voice.draw(ctx, stave);
         // Only after drawing do the notes know their stave, and so their page x.
         startX = lone ? stave.getNoteStartX() + 12 : notes[0].getAbsoluteX();
-        sx = (pos) => startX + (pos / meter.units) * area;
+        if (even && !lone) {
+          anchors = bar.map((e, i) => ({ u: m * meter.units + e.pos, x: startX + slot(i) }));
+          anchors.push({ u: (m + 1) * meter.units, x: startX + area });
+          sx = (pos) => {
+            const u = m * meter.units + pos;
+            let i = 0;
+            while (i < anchors.length - 2 && u > anchors[i + 1].u) i++;
+            const p = anchors[i], q = anchors[i + 1];
+            return p.x + ((u - p.u) * (q.x - p.x)) / (q.u - p.u);
+          };
+        } else {
+          sx = (pos) => startX + (pos / meter.units) * area;
+        }
         beams.forEach((b) => b.setContext(ctx).draw());
         tuplets.forEach((t) => t.setContext(ctx).draw());
       } else {
@@ -238,7 +255,7 @@
         };
       });
 
-      const anchors = [{ u: m * meter.units, x: startX }, { u: (m + 1) * meter.units, x: startX + area }];
+      if (!anchors) anchors = [{ u: m * meter.units, x: startX }, { u: (m + 1) * meter.units, x: startX + area }];
       barGeom[m] = {
         anchors, headY: top - CHART_HEAD_ABOVE, countY: bottom + COUNT_Y,
         laneY: bottom + LANE_GAP + (count ? COUNT_ROOM : 0), x0: stave.getNoteStartX(), x1: stave.getNoteEndX(),

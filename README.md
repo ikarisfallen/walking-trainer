@@ -83,8 +83,8 @@ and some browsers only allow the microphone / MIDI on `localhost` or https.
    are coloured (green on time, blue early, orange late, red missed, purple wrong
    length), and a lane under each staff shows every written note as a block as
    long as its value with a bar inside for what you played (attack tick to
-   release): it should start at the block's left edge and fill it. Notes are
-   spaced in proportion to time so the blocks line up under them. Hover a
+   release): it should start at the block's left edge and fill it. Each block
+   runs from its note to the next, under the notes. Hover a
    block for its numbers. A summary bar above the sheet gives the score,
    hits, misses, extra notes, average offset (rushing/dragging), spread, length
    and root accuracy, tips, scores of earlier takes, and **Play back take**,
@@ -109,7 +109,11 @@ slash or gap where it falls.
 **Show count** (on by default, next to Bars) writes the count under each bar
 (1 & 2 & 3 & 4 &, or 1 2 3 4 5 6 in 6/8), right under the notes that fall on it.
 A circle around part of the count shows how long each note lasts; rests have no
-circle.
+circle. With the count shown, notes are spaced in proportion to time so they
+sit over their syllables. Turn it off and every note gets the same room, as on
+printed music, so the spacing no longer hints at how long each note is.
+(The chart view always spaces the small rhythm by time, to keep it over the
+slashes.)
 
 **Show cursor** (on by default, next to Show count) highlights each note as
 it's played during Listen and Record. Turn it off to keep your place yourself,
