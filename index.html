@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rhythm Practice</title>
+  <link rel="stylesheet" href="styles.css?v=1794185485">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Rhythm Practice</h1>
+    <div class="transport">
+      <button id="btn-new" class="btn" title="New pattern (N)">⟳ New</button>
+      <button id="btn-listen" class="btn" title="Listen (L)">▶ Listen</button>
+      <button id="btn-record" class="btn btn-rec" title="Record a take (R)">● Record</button>
+      <button id="btn-stop" class="btn" title="Stop (Esc)" disabled>■ Stop</button>
+    </div>
+    <div class="beat-light" id="beat-light" title="Beat light: flashes on every beat (brighter on beat 1), metronome on or off">
+      <span id="beat-num"></span>
+    </div>
+    <div class="tempo-box">
+      <label for="tempo">♩ =</label>
+      <input id="tempo" type="number" min="30" max="240" step="1">
+      <input id="tempo-range" type="range" min="30" max="240" step="1" aria-label="Tempo">
+    </div>
+    <div class="tempo-box" title="Metronome volume: 100% is the normal level">
+      <label for="click-vol">Click</label>
+      <input id="click-vol" type="range" min="0" max="200" step="5">
+      <output id="click-vol-out" for="click-vol"></output>
+      <label class="click-eighths" title="Also click every &amp; (quieter), not just the beats"><input type="checkbox" id="click-eighths"> 8ths</label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="settings">
+      <section class="card">
+        <h2>Pattern</h2>
+        <div class="field">
+          <label class="label" for="phrase">Rhythm</label>
+          <select id="phrase">
+            <option value="random">Random</option>
+            <option value="loop">Loop</option>
+            <option value="call">Call and Response</option>
+          </select>
+        </div>
+        <div class="field">
+          <span class="label">Level</span>
+          <div class="seg" id="levels"></div>
+        </div>
+        <div class="field">
+          <span class="label">Note values</span>
+          <div class="chips" id="durations"></div>
+        </div>
+        <div class="field checks">
+          <label><input type="checkbox" id="dotted"> Dotted notes</label>
+          <label><input type="checkbox" id="syncopation"> Syncopation</label>
+          <label><input type="checkbox" id="triplets"> Eighth triplets</label>
+        </div>
+        <div class="field">
+          <label class="label" for="rests">Rests <output id="rests-out"></output></label>
+          <input type="range" id="rests" min="0" max="50" step="5">
+        </div>
+        <div class="field row" id="random-shape">
+          <label>Time <select id="meter">
+            <option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option>
+          </select></label>
+        </div>
+      </section>
+
+      <section class="card" id="roots-card">
+        <h2>Root notes</h2>
+        <div class="chips roots" id="roots"></div>
+        <div class="row small-links">
+          <button class="link" id="roots-c">Just C</button>
+          <button class="link" id="roots-all">All 12</button>
+        </div>
+        <div class="field row">
+          <label>Max roots per bar <select id="max-roots">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+          </select></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Recording</h2>
+        <div class="field">
+          <span class="label">Input</span>
+          <div class="seg" id="inputs">
+            <button data-v="mic">Audio</button>
+            <button data-v="midi">MIDI</button>
+            <button data-v="keys">Tap keys</button>
+          </div>
+        </div>
+        <div class="field" id="mic-device-field">
+          <label class="label" for="mic-device">Audio input</label>
+          <div class="song-pick">
+            <select id="mic-device"></select>
+            <button class="btn small" id="btn-find-inputs" title="Asks for mic access so the browser can list your inputs by name">Find inputs</button>
+          </div>
+        </div>
+        <div class="field checks">
+          <label><input type="checkbox" id="metronome"> Metronome during take</label>
+          <label title="The chords held quietly in the background while you record, without the rhythm. Use headphones with a mic so they don't count as your notes"><input type="checkbox" id="hear-chords"> Chords during take</label>
+          <label><input type="checkbox" id="hear-pattern"> Hear the pattern during take</label>
+          <label><input type="checkbox" id="check-pitch"> Check root pitch (mic / MIDI)</label>
+          <label><input type="checkbox" id="check-length"> Check how long notes are held</label>
+        </div>
+        <div class="field row">
+          <label>Count-in <select id="count-in">
+            <option value="1">1 bar</option><option value="2">2 bars</option>
+          </select></label>
+        </div>
+        <div class="field">
+          <label class="label" for="tol">On-time window <output id="tol-out"></output></label>
+          <input type="range" id="tol" min="20" max="120" step="5">
+        </div>
+        <div class="field" id="min-hold-field">
+          <label class="label" for="min-hold">Hold at least <output id="min-hold-out"></output></label>
+          <input type="range" id="min-hold" min="50" max="95" step="5">
+        </div>
+        <div class="field" id="sens-field">
+          <label class="label" for="sens">Mic sensitivity <output id="sens-out"></output></label>
+          <input type="range" id="sens" min="0" max="1" step="0.05">
+        </div>
+        <div class="field row">
+          <label>Latency <input type="number" id="latency" step="1"> ms</label>
+          <button class="btn small" id="btn-calibrate">Calibrate</button>
+        </div>
+        <p class="hint" id="input-hint"></p>
+      </section>
+    </aside>
+
+    <main>
+      <div class="practice-on">
+        <div class="seg" id="sources" aria-label="Practice on">
+          <button data-v="song">Standards</button>
+          <button data-v="random">Random</button>
+        </div>
+        <div class="song-pick" id="song-field">
+          <select id="song" aria-label="Song"></select>
+          <button class="btn small" id="btn-random-song" title="Random song">Random song</button>
+        </div>
+        <label class="bars-pick">Bars <select id="measures"></select></label>
+        <label class="bars-pick">View <select id="view">
+          <option value="staff">Rhythm on the stave</option>
+          <option value="chart">Slashes, rhythm above</option>
+        </select></label>
+        <label class="bars-pick" title="Under each bar: the count (1 &amp; 2 &amp; …), with a circle around the part of the count each note lasts"><input type="checkbox" id="count-dots"> Show count</label>
+        <label class="bars-pick" title="Highlight each note as it's played during Listen and Record. Off: you keep your own place (the page still scrolls)"><input type="checkbox" id="show-cursor"> Show cursor</label>
+      </div>
+      <div id="song-head" class="song-head hidden"></div>
+      <div class="status-row">
+        <div id="status" class="status"></div>
+        <div id="meter-wrap" class="mic-meter hidden" title="Mic level"><div id="mic-level"></div></div>
+      </div>
+      <section id="take-bar" class="take-bar hidden">
+        <div class="take-row">
+          <div class="stats" id="stats"></div>
+          <div class="replay">
+            <button class="btn small" id="btn-replay">▶ Play back take</button>
+            <div class="tempo-box" title="How loud the chords and rhythm play over your recorded take">
+              <label for="backing-vol">Chords</label>
+              <input id="backing-vol" type="range" min="0" max="200" step="5">
+              <output id="backing-vol-out" for="backing-vol"></output>
+            </div>
+          </div>
+        </div>
+        <p id="insight" class="insight"></p>
+        <div class="legend">
+          <span><i class="dot hit"></i>On time</span>
+          <span><i class="dot early"></i>Early</span>
+          <span><i class="dot late"></i>Late</span>
+          <span><i class="dot miss"></i>Missed</span>
+          <span><i class="dot length"></i>Wrong length</span>
+          <span><i class="dot extra"></i>Extra note</span>
+          <span class="lane-help">Under each note: the block is its written length, the bar inside is what you played. Hover a block for details.</span>
+        </div>
+        <div id="takes" class="takes"></div>
+      </section>
+      <div class="paper-wrap">
+        <div id="paper" class="paper"></div>
+        <div id="cursor" class="cursor hidden"></div>
+        <div id="count" class="count hidden"></div>
+      </div>
+      <button id="tap-pad" class="tap-pad hidden">Tap here (or press any key)</button>
+
+    </main>
+  </div>
+
+  <script src="vendor/vexflow.js"></script>
+  <script src="vendor/Tone.js"></script>
+  <script src="songs.js?v=1794185485"></script>
+  <script src="js/rhythm.js?v=1794185485"></script>
+  <script src="js/notation.js?v=1794185485"></script>
+  <script src="js/audio.js?v=1794185485"></script>
+  <script src="js/analysis.js?v=1794185485"></script>
+  <script src="js/app.js?v=1794185485"></script>
+</body>
+</html>

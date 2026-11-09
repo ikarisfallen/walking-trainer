@@ -1,0 +1,278 @@
+// Turning a take into a report: onset detection (spectral flux), YIN pitch on
+// each onset, and matching played onsets against the expected notes.
+(function (RP) {
+  'use strict';
+
+  function makeFFT(n) {
+    const levels = Math.round(Math.log2(n));
+    const cos = new Float64Array(n / 2), sin = new Float64Array(n / 2);
+    for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos((2 * Math.PI * i) / n); sin[i] = Math.sin((2 * Math.PI * i) / n); }
+    const rev = new Uint32Array(n);
+    for (let i = 0; i < n; i++) {
+      let r = 0;
+      for (let b = 0; b < levels; b++) r |= ((i >>> b) & 1) << (levels - 1 - b);
+      rev[i] = r;
+    }
+    return function fft(re, im) {
+      for (let i = 0; i < n; i++) {
+        const j = rev[i];
+        if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+      }
+      for (let size = 2; size <= n; size *= 2) {
+        const half = size / 2, step = n / size;
+        for (let i = 0; i < n; i += size) {
+          for (let j = i, k = 0; j < i + half; j++, k += step) {
+            const tr = re[j + half] * cos[k] + im[j + half] * sin[k];
+            const ti = -re[j + half] * sin[k] + im[j + half] * cos[k];
+            re[j + half] = re[j] - tr; im[j + half] = im[j] - ti;
+            re[j] += tr; im[j] += ti;
+          }
+        }
+      }
+    };
+  }
+
+  // Returns onset times in seconds from the start of `x`.
+  // sensitivity: 0 (only strong attacks) … 1 (everything).
+  function detectOnsets(input, inputSr, sensitivity) {
+    // Work at ~24 kHz with log-spaced bands (8 per octave): plenty for attacks, and fast.
+    const dec = Math.max(1, Math.round(inputSr / 24000));
+    const sr = inputSr / dec;
+    const x = new Float32Array(Math.floor(input.length / dec));
+    for (let i = 0; i < x.length; i++) {
+      let s = 0;
+      for (let k = 0; k < dec; k++) s += input[i * dec + k];
+      x[i] = s / dec;
+    }
+    const N = 512, H = 128;
+    const nFrames = Math.floor((x.length - N) / H) + 1;
+    if (nFrames < 4) return [];
+    const fft = makeFFT(N);
+    const win = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+    const bandOf = new Uint8Array(N / 2);
+    for (let k = 1; k < N / 2; k++) bandOf[k] = Math.floor(8 * Math.log2(k));
+    const nBands = bandOf[N / 2 - 1] + 1;
+    const band = new Float64Array(nBands);
+    const re = new Float64Array(N), im = new Float64Array(N);
+    const prev = new Float64Array(nBands);
+    const flux = new Float64Array(nFrames);
+    const rms = new Float64Array(nFrames);
+    for (let f = 0; f < nFrames; f++) {
+      const o = f * H;
+      let e = 0;
+      for (let i = 0; i < N; i++) { const v = x[o + i]; re[i] = v * win[i]; im[i] = 0; e += v * v; }
+      rms[f] = Math.sqrt(e / N);
+      fft(re, im);
+      band.fill(0);
+      for (let k = 1; k < N / 2; k++) band[bandOf[k]] += re[k] * re[k] + im[k] * im[k];
+      let s = 0;
+      for (let b = 0; b < nBands; b++) {
+        const mag = Math.log1p(1000 * Math.sqrt(band[b]));
+        const d = mag - prev[b];
+        if (d > 0) s += d;
+        prev[b] = mag;
+      }
+      flux[f] = s;
+    }
+    flux[0] = 0;
+
+    let maxRms = 0;
+    for (const v of rms) maxRms = Math.max(maxRms, v);
+    if (maxRms < 0.003) return []; // silence
+    const sorted = Array.from(flux).sort((a, b) => a - b);
+    const ref = sorted[Math.floor(sorted.length * 0.99)] || 1;
+    const fn = flux.map((v) => v / ref);
+
+    const delta = 0.55 - 0.47 * sensitivity;
+    const gate = maxRms * Math.pow(10, (-30 - 15 * sensitivity) / 20);
+    const minGap = Math.round((0.06 * sr) / H);
+    const out = [];
+    let last = -Infinity;
+    for (let f = 2; f < nFrames - 2; f++) {
+      const v = fn[f];
+      if (v < fn[f - 1] || v < fn[f + 1] || v < fn[f - 2] || v < fn[f + 2]) continue;
+      const lo = Math.max(0, f - 10), hi = Math.min(nFrames, f + 11);
+      const local = Array.from(fn.subarray(lo, hi)).sort((a, b) => a - b);
+      if (v < local[local.length >> 1] + delta) continue;
+      const after = Math.max(rms[f], rms[Math.min(nFrames - 1, f + 2)]);
+      if (after < gate) continue;
+      // A new note raises the level; spectral wobble inside a held or decaying
+      // note doesn't (and would otherwise cut that note short).
+      let before = 0;
+      for (let k = Math.max(0, f - 8); k <= Math.max(0, f - 3); k++) before = Math.max(before, rms[k]);
+      let peak = 0;
+      for (let k = f; k <= Math.min(nFrames - 1, f + 6); k++) peak = Math.max(peak, rms[k]);
+      if (peak < before * 1.2) continue;
+      if (f - last < minGap) {
+        // keep the stronger of two onsets that are too close together
+        if (out.length && v > out[out.length - 1].strength) { out[out.length - 1] = { frame: f, strength: v }; last = f; }
+        continue;
+      }
+      out.push({ frame: f, strength: v });
+      last = f;
+    }
+    return out.map((o) => (o.frame * H + N / 2) / sr);
+  }
+
+  // When each note stops sounding. A plucked or struck note fades on its own
+  // while it is held, so a slow fade is not a release. A note ends when:
+  // the next note starts, its level drops sharply (the string is muted or the
+  // key let go), or it dies away into the room's background noise. Returns
+  // [{ end, faded }] in seconds; faded = it died away on its own, so whether it
+  // was still held can't be heard.
+  function noteEnds(x, sr, onsets) {
+    const hop = Math.round(sr * 0.005), win = hop * 2;
+    const n = Math.max(0, Math.floor((x.length - win) / hop));
+    const db = new Float64Array(n);
+    for (let f = 0; f < n; f++) {
+      let e = 0;
+      for (let i = f * hop, end = i + win; i < end; i++) e += x[i] * x[i];
+      db[f] = 10 * Math.log10(e / win + 1e-12);
+    }
+    const sorted = Array.from(db).sort((a, b) => a - b);
+    const floorDb = (sorted[Math.floor(sorted.length * 0.1)] || -120) + 6;
+    const SKIP = 16;      // ~80 ms: ignore the attack's own quick decay
+    const SPAN = 12;      // ~60 ms window for a sharp drop
+    const DROP = 12;      // dB lost within SPAN = a mute / release
+    const QUIET = 70;     // dB below the note's peak counts as gone even in a silent room
+    return onsets.map((t, i) => {
+      const f0 = Math.max(0, Math.floor((t * sr) / hop) - 2);
+      const stop = Math.min(n, i + 1 < onsets.length ? Math.floor((onsets[i + 1] * sr) / hop) : n);
+      let peakF = f0;
+      for (let f = f0; f < Math.min(stop, f0 + 24); f++) if (db[f] > db[peakF]) peakF = f;
+      const gone = Math.max(floorDb, db[peakF] - QUIET);
+      for (let f = peakF + SKIP; f < stop; f++) {
+        if (db[f] < gone) return { end: (f * hop + win / 2) / sr, faded: true };
+        const from = f - SPAN;
+        if (from > peakF + SKIP / 2 && db[f] < db[from] - DROP) {
+          // The release starts where the level first fell away.
+          let g = from;
+          while (g < f && db[g + 1] > db[from] - 3) g++;
+          return { end: (g * hop + win / 2) / sr, faded: false };
+        }
+      }
+      return { end: (stop * hop) / sr, faded: false };
+    });
+  }
+
+  // YIN pitch estimate (MIDI number, fractional) of the note starting at `t` seconds.
+  function pitchAt(x, sr, t) {
+    const dec = Math.max(1, Math.round(sr / 12000));
+    const fs = sr / dec;
+    const W = 512, tauMin = Math.floor(fs / 1000), tauMax = Math.floor(fs / 38);
+    const start = Math.round((t + 0.035) * sr);
+    const need = (W + tauMax + 2) * dec;
+    if (start < 0 || start + need > x.length) return null;
+    const y = new Float64Array(W + tauMax + 2);
+    for (let i = 0; i < y.length; i++) {
+      let s = 0;
+      for (let k = 0; k < dec; k++) s += x[start + i * dec + k];
+      y[i] = s / dec;
+    }
+    let energy = 0;
+    for (let i = 0; i < W; i++) energy += y[i] * y[i];
+    if (Math.sqrt(energy / W) < 0.002) return null;
+    const d = new Float64Array(tauMax + 2);
+    let running = 0, best = -1;
+    d[0] = 1;
+    for (let tau = 1; tau <= tauMax + 1; tau++) {
+      let s = 0;
+      for (let i = 0; i < W; i++) { const v = y[i] - y[i + tau]; s += v * v; }
+      running += s;
+      d[tau] = running ? (s * tau) / running : 1;
+    }
+    for (let tau = tauMin; tau <= tauMax; tau++) {
+      if (d[tau] < 0.15) {
+        while (tau + 1 <= tauMax && d[tau + 1] < d[tau]) tau++;
+        best = tau;
+        break;
+      }
+    }
+    if (best < 0) {
+      let m = tauMin;
+      for (let tau = tauMin; tau <= tauMax; tau++) if (d[tau] < d[m]) m = tau;
+      if (d[m] > 0.35) return null;
+      best = m;
+    }
+    const a = d[best - 1], b = d[best], c = d[best + 1];
+    const den = a - 2 * b + c;
+    const tauF = den ? best + (0.5 * (a - c)) / den : best;
+    const f0 = fs / tauF;
+    return 69 + 12 * Math.log2(f0 / 440);
+  }
+
+  // expected: [{ index, t, dur, beforeRest, root }] sorted by t;
+  // played: [{ t, end, midi|null }] sorted by t (end = release, may be null).
+  // Times are AudioContext seconds, already latency-corrected.
+  // Length: a note must sound for at least opts.minHold of its written value,
+  // and must not ring on into a following rest.
+  function grade(expected, played, opts) {
+    const tol = opts.tolMs / 1000;
+    const maxWin = Math.min(0.3, opts.beatSec * 0.5);
+    const used = new Array(played.length).fill(false);
+    const results = [];
+    for (let i = 0; i < expected.length; i++) {
+      const ex = expected[i];
+      const before = i > 0 ? (ex.t - expected[i - 1].t) / 2 : maxWin;
+      const after = i < expected.length - 1 ? (expected[i + 1].t - ex.t) / 2 : maxWin;
+      const lo = ex.t - Math.min(maxWin, before);
+      const hi = ex.t + Math.min(maxWin, after);
+      let best = -1;
+      for (let j = 0; j < played.length; j++) {
+        const p = played[j];
+        if (used[j] || p.t < lo || p.t >= hi) continue;
+        if (best < 0 || Math.abs(p.t - ex.t) < Math.abs(played[best].t - ex.t)) best = j;
+      }
+      if (best < 0) { results.push({ index: ex.index, status: 'miss', root: ex.root }); continue; }
+      used[best] = true;
+      const off = played[best].t - ex.t;
+      const status = Math.abs(off) <= tol ? 'hit' : off < 0 ? 'early' : 'late';
+      const midi = played[best].midi;
+      const pc = midi === null || midi === undefined ? null : ((Math.round(midi) % 12) + 12) % 12;
+      let len = null, held = null;
+      const { end, faded } = played[best];
+      // Very short values (fast 16ths) are too short to judge a release reliably.
+      if (opts.checkLength && end !== null && end !== undefined && ex.dur >= 0.2) {
+        held = (end - ex.t) / ex.dur;
+        // A note that faded out on its own wasn't audibly let go: not "short".
+        if (held < opts.minHold && !faded) len = 'short';
+        else if (ex.beforeRest && end > ex.t + ex.dur + Math.max(0.12, 0.25 * ex.dur)) len = 'long';
+        else len = 'ok';
+      }
+      results.push({
+        index: ex.index, status, off, root: ex.root, playedPc: pc, len, held, playedEnd: end,
+        rootOk: !opts.checkPitch || ex.root === null || pc === null ? null : pc === ex.root,
+      });
+    }
+    const first = expected.length ? expected[0].t - maxWin : 0;
+    const last = opts.endT + maxWin;
+    const extras = played.filter((p, j) => !used[j] && p.t >= first && p.t <= last).map((p) => ({ t: p.t, end: p.end }));
+
+    const n = results.length;
+    const hits = results.filter((r) => r.status === 'hit').length;
+    const near = results.filter((r) => r.status === 'early' || r.status === 'late').length;
+    const misses = n - hits - near;
+    const offs = results.filter((r) => r.off !== undefined).map((r) => r.off * 1000);
+    const mean = offs.length ? offs.reduce((a, b) => a + b, 0) / offs.length : 0;
+    const sd = offs.length ? Math.sqrt(offs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / offs.length) : 0;
+    const pitched = results.filter((r) => typeof r.rootOk === 'boolean');
+    const rootsRight = pitched.filter((r) => r.rootOk).length;
+    const lengthed = results.filter((r) => r.len);
+    const short = lengthed.filter((r) => r.len === 'short').length;
+    const long = lengthed.filter((r) => r.len === 'long').length;
+    // A wrongly held note earns half the credit its timing would.
+    const credit = results.reduce((a, r) => {
+      const c = r.status === 'hit' ? 1 : r.status === 'miss' ? 0 : 0.5;
+      return a + (r.len === 'short' || r.len === 'long' ? c / 2 : c);
+    }, 0);
+    const score = n ? Math.max(0, Math.round((100 * (credit - 0.25 * extras.length)) / n)) : 0;
+    return {
+      results, extras, score, hits, near, misses, total: n, mean, sd,
+      rootsChecked: pitched.length, rootsRight,
+      lengthChecked: lengthed.length, short, long,
+    };
+  }
+
+  RP.analysis = { detectOnsets, noteEnds, pitchAt, grade };
+})(window.RP = window.RP || {});

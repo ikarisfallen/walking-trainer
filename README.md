@@ -1,0 +1,155 @@
+# Rhythm Practice
+
+Sight-reading rhythm trainer in the spirit of SightReadingFactory's rhythm mode:
+it generates random **slash-notation** rhythms at the complexity you choose over
+the full form of a jazz standard (or random root symbols), then grades a take you
+play along to.
+
+No build step, no dependencies to install — static files plus `localStorage`.
+
+## Run it
+
+```bash
+python -m http.server 4180   # then open http://localhost:4180
+```
+
+Use the local server rather than opening `index.html` directly: the piano
+samples only load over http (without them the app says so and plays no piano),
+and some browsers only allow the microphone / MIDI on `localhost` or https.
+
+## Using it
+
+1. **Practice on → Standards** (default; the switch and song picker sit above the score) — pick one of the 152 iReal Pro charts
+   from `song-practice/songs/Songs.html` (or **Random song**). The sheet shows the
+   whole form: repeats, 1st/2nd endings, D.C./D.S. al Fine/Coda and intros are
+   written out, with section marks and bar numbers. Note placement is free:
+   chord symbols sit at their own beat, which may fall on a rest or inside a
+   held note, and each note plays (and is checked against) the chord sounding
+   when it starts. Beat 1 is no more likely to have a new note than any other
+   beat: it rests more often, and in Random a note can tie over the barline.
+   **Bars** (next to the song picker) sets how much to play: *Whole form*, or
+   4–32 bars. An excerpt starts on a random phrase — bar 1, 5, 9, 13… (1, 4,
+   7… in 3/4) — and wraps to the top of the form if it runs past the end; the
+   header says which bars (e.g. "Bars 13–16, then 1–4 of 16") and the sheet
+   shows the song's own bar numbers. **New** picks another excerpt.
+2. **Rhythm** — pick a level (1–5) or tweak it yourself: note values (whole →
+   16th, eighth triplets), dotted notes (off by default), syncopation and how
+   many rests (neighbouring rests are merged and written on the beat). Any change makes a new rhythm; **New** (N) rolls another.
+   The **Rhythm** dropdown sets how the bars relate. **Random** makes every bar
+   its own, and notes may tie over any barline. **Loop** repeats one 2-bar
+   rhythm across all the bars.
+   **Call and Response** (the default) writes 4-bar phrases: bars 1–2 share
+   one rhythm (the call), bars 3–4 answer with something new — sometimes bar 3
+   opens by quoting the first half of the call.
+   Sometimes the response crosses the barline: bar 3's last note is tied into
+   bar 4. If bar 4 has a chord on beat 1, only a short note (a beat or less)
+   is tied, as a jazz push: it's played early with bar 4's chord. A tied note
+   is one attack — don't replay it on the tied-to beat — and its length counts
+   both halves.
+   Lines of music hold 4, 2 or 1 bars so phrases stay together.
+3. **Practice on → Random** — random bars instead of a song: choose the bar
+   count (2–32, with **Bars** at the top), time signature, which of the 12 roots can appear (default just C) and
+   the max root changes per bar.
+4. **Listen** (L) — count-in, metronome, the current chord held quietly in the
+   background (root low, 3rd/5th/7th above), and the chord's root an octave up on
+   every slash, with a cursor following along. During Listen and Record the page
+   scrolls with the cursor, keeping the line you're on at the top so the lines
+   after it are in view.
+5. **Record** (R) — count-in, then play along. Input can be:
+   - **Audio** — pick a mic or USB device (such as a Mustang Micro) under *Audio
+     input*, then Calibrate; each input keeps its own latency. Onset detection finds your notes; with *Check root pitch*
+     on, each note's pitch class is compared with the current root (works for
+     single notes, not strummed chords). Use headphones so the click doesn't
+     bleed into the mic.
+   - **MIDI** — any connected keyboard/controller (Chrome / Edge). Exact timing and pitch.
+   - **Tap keys** — any key, or the tap pad on touch screens: press on the
+     note, hold it, release at the end of its value.
+
+   Tick **Chords during take** to hear the chords held in the background while
+   you record (without the rhythm on top; *Hear the pattern during take* plays
+   both). With a mic, use headphones so the piano isn't heard as your notes.
+
+   **Note length** is graded too (*Check how long notes are held*, on by
+   default): each note must sound for at least *Hold at least* (default 75%) of
+   its written value, and must stop before a following rest. A quarter played
+   over a whole note is marked "held 25%". The release comes from MIDI note-off,
+   the key/pad release, or — on the mic — the next note, a sharp drop in level
+   (muting the string), or the sound dying away into the room's background
+   noise. Plucked and struck notes fade while held, so a slow fade isn't a
+   release, and a note that fades out on its own is never marked short (it can
+   still ring "too long" into a rest, so mute on rests). Values shorter than 0.2 s
+   (fast 16ths) are judged on timing only. A wrongly held note gets half credit.
+6. **Review** — after a take the results go straight onto the sheet. Slashes
+   are coloured (green on time, blue early, orange late, red missed, purple wrong
+   length), and a lane under each staff shows every written note as a block as
+   long as its value with a bar inside for what you played (attack tick to
+   release): it should start at the block's left edge and fill it. Notes are
+   spaced in proportion to time so the blocks line up under them. Hover a
+   block for its numbers. A summary bar above the sheet gives the score,
+   hits, misses, extra notes, average offset (rushing/dragging), spread, length
+   and root accuracy, tips, scores of earlier takes, and **Play back take**,
+   which plays your recording with no metronome or count-in, with the chords and
+   rhythm on top (the **Chords** slider sets how loud they are over your take).
+
+The **beat light** in the header flashes on every beat (red on beat 1) during
+the count-in and the whole take, whether or not the metronome is audible —
+handy with *Metronome during take* off to keep the click out of the mic.
+
+Tick **8ths** next to it to click every "&" too (softer and lower than the
+beat), for Listen and Record including the count-in; Calibrate always clicks
+beats only. The **Click** slider in the header sets the metronome volume (0–200%, 100% is
+the normal level). It applies right away, even mid-take, and is remembered.
+
+**View** (next to Bars) picks the notation: *Rhythm on the stave* (default)
+writes the rhythm as slash noteheads on the stave itself; *Slashes, rhythm
+above* shows beat slashes on the stave like a chord chart, with the rhythm in
+small notation between the stave and the chord symbols, each note over the
+slash or gap where it falls.
+
+**Show count** (on by default, next to Bars) writes the count under each bar
+(1 & 2 & 3 & 4 &, or 1 2 3 4 5 6 in 6/8), right under the notes that fall on it.
+A circle around part of the count shows how long each note lasts; rests have no
+circle.
+
+**Show cursor** (on by default, next to Show count) highlights each note as
+it's played during Listen and Record. Turn it off to keep your place yourself,
+as in a real reading; the page still scrolls line by line.
+
+**Esc** stops; **Space** toggles Listen.
+
+### Calibrate latency
+
+Audio hardware adds delay, so do **Calibrate** once per setup (per input type):
+play or tap along with 8 clicks and the median offset becomes the latency
+correction. If the report says you're consistently late or early but it felt
+right, recalibrate. The *On-time window* (default ±50 ms) sets what counts as on time.
+
+## Songs
+
+`songs.js` is generated — rebuild it after adding songs to the iReal playlist:
+
+```bash
+node tools/build-songs.js ../song-practice/songs/Songs.html songs.js
+```
+
+The parser and form expansion are copied from `song-practice/app.js`, plus two
+fixes: a 2nd ending is never looked for past the next repeat block (Minor Swing
+lost its A section without this), and D.C./D.S. al Coda jumps from the "To Coda"
+sign rather than replaying everything before the coda.
+
+## Files
+
+- `js/rhythm.js` — pattern generator (placement rules keep the rhythms readable:
+  short notes don't cross beats, syncopation only on off-beat eighths; song
+  bars are filled chord-span by chord-span).
+- `songs.js`, `tools/build-songs.js` — the standards and their builder.
+- `js/notation.js` — VexFlow slash-notation rendering (`vendor/vexflow.js`, v4.2.2).
+- `js/audio.js` — metronome, piano (song-practice's: a Tone.js Sampler over the
+  Salamander Grand, release 1.2 s, −3 dB, bus 0.4, Tone.Reverb 2.2 s / 0.18 wet;
+  `vendor/Tone.js` v14.8.49, samples A1–C6 in `piano/`, see `piano/CREDITS.txt`),
+  mic capture, MIDI, tap timing.
+
+Script and style URLs in `index.html` carry a `?v=` stamp so browsers don't run
+stale code; bump it when you change those files.
+- `js/analysis.js` — spectral-flux onsets, YIN pitch, take grading.
+- `js/app.js` — UI, settings, transport and report.

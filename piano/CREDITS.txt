@@ -1,0 +1,6 @@
+Piano samples: Salamander Grand Piano V3 by Alexander Holm.
+Licensed under Creative Commons Attribution 3.0 (CC-BY 3.0).
+https://archive.org/details/SalamanderGrandPianoV3
+Obtained via the Tone.js sample set: https://tonejs.github.io/audio/salamander/
+Bundled: A1–C6 at every minor third (A, C, D♯, F♯), the same set song-practice
+loads; other pitches are produced by resampling the nearest sample.

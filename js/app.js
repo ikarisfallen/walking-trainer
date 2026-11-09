@@ -1,0 +1,879 @@
+// UI, settings, transport (listen / record / calibrate) and the take report.
+(function (RP) {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const { NOTE_NAMES, LEVELS, METERS } = RP.rhythm;
+  const STORE = 'rhythm-practice:v2';
+  const SONGS = window.RP_SONGS || [];
+  const MARK = { hit: '#16a34a', early: '#2563eb', late: '#ea580c', miss: '#dc2626', length: '#9333ea' };
+  const DURS = [['w', 'Whole'], ['h', 'Half'], ['q', 'Quarter'], ['8', 'Eighth'], ['16', '16th']];
+  const HINTS = {
+    mic: 'Choose your mic or a USB device above; a direct USB input can’t pick up the metronome. With a mic, use headphones so the click doesn’t bleed in. Calibrate once per input. Pitch check works for single notes (bass, cello, voice…), not strummed chords.',
+    midi: 'Uses any connected MIDI keyboard or controller. The note you play is checked against the root.',
+    keys: 'Tap any key — or the pad under the music — on each note. Root pitch isn’t checked.',
+  };
+
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const DEFAULTS = Object.assign(clone(LEVELS[2]), {
+    dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
+    level: 2, meter: '4/4', measures: 4, songBars: 0, tempo: 80, roots: [0], maxRoots: 2,
+    input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickEighths: false, backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+  });
+
+  function load() {
+    try {
+      let s = JSON.parse(localStorage.getItem(STORE));
+      if (!s) {
+        // v1 settings carried dotted notes from the level presets; start them off.
+        s = JSON.parse(localStorage.getItem('rhythm-practice:v1'));
+        if (s) s.dotted = false;
+      }
+      if (s && s.callResponse === false && !s.phrase) s.phrase = 'random'; // the old checkbox, left off
+      if (s) delete s.callResponse;
+      // The chart view was the default for a while; unless it was picked by hand, go back to the stave.
+      if (s && !s.viewPicked) s.view = 'staff';
+      if (s) return Object.assign(clone(DEFAULTS), s, { latency: Object.assign({}, DEFAULTS.latency, s.latency) });
+    } catch (e) { /* fall through to defaults */ }
+    return clone(DEFAULTS);
+  }
+  const settings = load();
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* private mode */ } };
+
+  let pattern = null;
+  let geom = [];
+  let review = null; // what the notation overlays after a take
+  let run = null;
+  let takes = [];
+  let lastTake = null;
+
+  /* ---------------- settings UI ---------------- */
+
+  function button(text, cls, onClick) {
+    const b = document.createElement('button');
+    b.textContent = text;
+    if (cls) b.className = cls;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  const currentSong = () => SONGS.find((x) => x.title === settings.song) || SONGS[0];
+
+  function buildUI() {
+    $('sources').querySelectorAll('button').forEach((b) => {
+      b.onclick = () => { settings.source = b.dataset.v; changed(true); };
+    });
+    for (const song of SONGS) {
+      const o = document.createElement('option');
+      o.value = song.title;
+      o.textContent = `${song.title} (${song.key.replace('-', 'm')})`;
+      $('song').append(o);
+    }
+    $('song').onchange = () => { settings.song = $('song').value; changed(true); };
+    $('btn-random-song').onclick = () => {
+      settings.song = SONGS[Math.floor(Math.random() * SONGS.length)].title;
+      changed(true);
+    };
+    for (const n of [1, 2, 3, 4, 5]) {
+      $('levels').append(button(String(n), '', () => {
+        Object.assign(settings, clone(LEVELS[n]), { level: n });
+        changed(true);
+      }));
+    }
+    const custom = button('Custom', '', () => {});
+    custom.dataset.custom = '1';
+    $('levels').append(custom);
+
+    for (const [key, name] of DURS) {
+      const c = button(name, 'chip', () => {
+        settings.durations[key] = !settings.durations[key];
+        markCustom();
+        changed(true);
+      });
+      c.dataset.k = key;
+      $('durations').append(c);
+    }
+    NOTE_NAMES.forEach((name, pc) => {
+      const c = button(name, 'chip', () => {
+        const i = settings.roots.indexOf(pc);
+        if (i >= 0) { if (settings.roots.length > 1) settings.roots.splice(i, 1); } else settings.roots.push(pc);
+        changed(true);
+      });
+      c.dataset.pc = pc;
+      $('roots').append(c);
+    });
+    $('roots-c').onclick = () => { settings.roots = [0]; changed(true); };
+    $('roots-all').onclick = () => { settings.roots = NOTE_NAMES.map((_, i) => i); changed(true); };
+
+    const patternCheck = (id, key) => {
+      $(id).onchange = () => { settings[key] = $(id).checked; markCustom(); changed(true); };
+    };
+    $('dotted').onchange = () => { settings.dotted = $('dotted').checked; changed(true); };
+    $('phrase').onchange = () => { settings.phrase = $('phrase').value; changed(true); };
+    patternCheck('syncopation', 'syncopation');
+    patternCheck('triplets', 'triplets');
+    $('rests').oninput = () => { settings.restPct = +$('rests').value; markCustom(); changed(true); };
+    $('meter').onchange = () => { settings.meter = $('meter').value; changed(true); };
+    $('measures').onchange = () => {
+      const v = $('measures').value;
+      if (settings.source === 'song') settings.songBars = v === 'all' ? 0 : +v;
+      else settings.measures = +v;
+      changed(true);
+    };
+    $('max-roots').onchange = () => { settings.maxRoots = +$('max-roots').value; changed(true); };
+
+    const setTempo = (v) => { settings.tempo = Math.max(30, Math.min(240, Math.round(+v || 80))); changed(false); };
+    $('tempo').onchange = () => setTempo($('tempo').value);
+    $('tempo-range').oninput = () => setTempo($('tempo-range').value);
+    $('view').onchange = () => { settings.view = $('view').value; settings.viewPicked = true; changed(false); draw(); };
+    $('count-dots').onchange = () => { settings.countDots = $('count-dots').checked; changed(false); draw(); };
+    $('show-cursor').onchange = () => { settings.showCursor = $('show-cursor').checked; changed(false); if (!settings.showCursor) $('cursor').classList.add('hidden'); };
+    $('click-vol').oninput = () => { settings.clickVol = +$('click-vol').value; changed(false); };
+    $('click-eighths').onchange = () => { settings.clickEighths = $('click-eighths').checked; changed(false); };
+    $('backing-vol').oninput = () => { settings.backingVol = +$('backing-vol').value; changed(false); };
+
+    $('inputs').querySelectorAll('button').forEach((b) => {
+      b.onclick = () => { settings.input = b.dataset.v; changed(false); };
+    });
+    $('metronome').onchange = () => { settings.metronome = $('metronome').checked; changed(false); };
+    $('hear-pattern').onchange = () => { settings.hearPattern = $('hear-pattern').checked; changed(false); };
+    $('hear-chords').onchange = () => { settings.hearChords = $('hear-chords').checked; changed(false); };
+    $('check-pitch').onchange = () => { settings.checkPitch = $('check-pitch').checked; changed(false); };
+    $('count-in').onchange = () => { settings.countIn = +$('count-in').value; changed(false); };
+    $('tol').oninput = () => { settings.tolMs = +$('tol').value; changed(false); };
+    $('sens').oninput = () => { settings.sensitivity = +$('sens').value; changed(false); };
+    $('mic-device').onchange = () => chooseMicDevice($('mic-device').value);
+    $('btn-find-inputs').onclick = async () => {
+      try {
+        await prepareInput();
+        setStatus('');
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    };
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', refreshInputs);
+    }
+    $('latency').onchange = () => { settings.latency[settings.input] = Math.round(+$('latency').value || 0); changed(false); };
+
+    $('btn-new').onclick = newPattern;
+    $('btn-listen').onclick = listen;
+    $('btn-record').onclick = record;
+    $('btn-stop').onclick = stop;
+    $('btn-calibrate').onclick = calibrate;
+    $('btn-replay').onclick = replay;
+    $('tap-pad').addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      $('tap-pad').setPointerCapture(ev.pointerId);
+      tap(ev.timeStamp, 'pointer');
+    });
+    for (const type of ['pointerup', 'pointercancel']) {
+      $('tap-pad').addEventListener(type, (ev) => release(ev.timeStamp, 'pointer'));
+    }
+    $('check-length').onchange = () => { settings.checkLength = $('check-length').checked; changed(false); };
+    $('min-hold').oninput = () => { settings.minHold = +$('min-hold').value; changed(false); };
+  }
+
+  function markCustom() { settings.level = 'custom'; }
+
+  function changed(regenerate) {
+    save();
+    syncUI();
+    if (regenerate) newPattern();
+  }
+
+  function syncUI() {
+    const songMode = settings.source === 'song' && SONGS.length > 0;
+    $('sources').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === (songMode ? 'song' : 'random')));
+    $('song-field').classList.toggle('hidden', !songMode);
+    $('random-shape').classList.toggle('hidden', songMode);
+    $('roots-card').classList.toggle('hidden', songMode);
+    if (songMode) $('song').value = currentSong().title;
+    $('levels').querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.custom ? settings.level === 'custom' : +b.textContent === settings.level);
+    });
+    $('durations').querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', !!settings.durations[c.dataset.k]));
+    $('roots').querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', settings.roots.includes(+c.dataset.pc)));
+    $('dotted').checked = settings.dotted;
+    $('phrase').value = settings.phrase;
+    $('syncopation').checked = settings.syncopation;
+    $('triplets').checked = settings.triplets;
+    $('triplets').disabled = settings.source !== 'song' && settings.meter === '6/8';
+    $('rests').value = settings.restPct;
+    $('rests-out').textContent = settings.restPct + '%';
+    $('meter').value = settings.meter;
+    // Bars: songs can play the whole form or an excerpt; random patterns a count.
+    const barOpts = songMode ? ['all', 4, 8, 12, 16, 24, 32] : [2, 4, 8, 12, 16, 24, 32];
+    $('measures').innerHTML = barOpts
+      .map((v) => `<option value="${v}">${v === 'all' ? 'Whole form' : v}</option>`).join('');
+    $('measures').value = songMode ? String(settings.songBars || 'all') : String(settings.measures);
+    $('max-roots').value = String(settings.maxRoots);
+    $('tempo').value = settings.tempo;
+    $('tempo-range').value = settings.tempo;
+    $('count-dots').checked = settings.countDots;
+    $('show-cursor').checked = settings.showCursor;
+    $('view').value = settings.view;
+    $('click-vol').value = settings.clickVol;
+    $('click-eighths').checked = settings.clickEighths;
+    $('click-vol-out').textContent = settings.clickVol + '%';
+    RP.audio.setClickVolume(settings.clickVol / 100);
+    $('backing-vol').value = settings.backingVol;
+    $('backing-vol-out').textContent = settings.backingVol + '%';
+    RP.audio.setBackingVolume(settings.backingVol / 100);
+    document.querySelector('.tempo-box label').textContent = !songMode && settings.meter === '6/8' ? '♩. =' : '♩ =';
+    $('inputs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.input));
+    $('metronome').checked = settings.metronome;
+    $('hear-pattern').checked = settings.hearPattern;
+    $('hear-chords').checked = settings.hearChords;
+    $('check-pitch').checked = settings.checkPitch;
+    $('count-in').value = String(settings.countIn);
+    $('tol').value = settings.tolMs;
+    $('tol-out').textContent = '±' + settings.tolMs + ' ms';
+    $('check-length').checked = settings.checkLength;
+    $('min-hold').value = settings.minHold;
+    $('min-hold-out').textContent = settings.minHold + '% of the value';
+    $('min-hold-field').classList.toggle('hidden', !settings.checkLength);
+    $('sens').value = settings.sensitivity;
+    $('sens-out').textContent = Math.round(settings.sensitivity * 100) + '%';
+    $('sens-field').classList.toggle('hidden', settings.input !== 'mic');
+    $('mic-device-field').classList.toggle('hidden', settings.input !== 'mic');
+    syncInputList();
+    $('latency').value = settings.latency[settings.input];
+    $('input-hint').textContent = HINTS[settings.input];
+    $('tap-pad').classList.toggle('hidden', settings.input !== 'keys');
+    $('meter-wrap').classList.toggle('hidden', settings.input !== 'mic' || !micOpen);
+  }
+
+  function setStatus(msg, isError) {
+    $('status').textContent = msg || '';
+    $('status').classList.toggle('error', !!isError);
+  }
+
+  function setButtons() {
+    $('btn-stop').disabled = !run;
+    $('btn-listen').classList.toggle('active', !!run && run.mode === 'listen');
+    $('btn-record').classList.toggle('active', !!run && (run.mode === 'record' || run.mode === 'calibrate'));
+  }
+
+  /* ---------------- pattern ---------------- */
+
+  function newPattern() {
+    stop();
+    const songMode = settings.source === 'song' && SONGS.length > 0;
+    try {
+      excerpt = songMode ? songExcerpt(currentSong()) : null;
+      pattern = songMode ? RP.rhythm.generateFromSong(excerpt.song, settings) : RP.rhythm.generate(settings);
+    } catch (err) {
+      setStatus(err.message, true);
+      return;
+    }
+    review = null;
+    takes = [];
+    lastTake = null;
+    $('take-bar').classList.add('hidden');
+    setStatus('Press Listen (L) to hear it, or Record (R) to play along.');
+    const head = $('song-head');
+    head.classList.toggle('hidden', !songMode);
+    if (songMode) {
+      const song = currentSong();
+      head.innerHTML = '';
+      const t = document.createElement('span');
+      t.className = 't';
+      t.textContent = song.title;
+      const m = document.createElement('span');
+      m.className = 'm';
+      m.textContent = [song.composer, 'Key ' + song.key.replace('-', 'm'), song.style, rangeText(excerpt.range, song.bars.length)]
+        .filter(Boolean).join(' · ');
+      head.append(t, m);
+    }
+    draw();
+  }
+
+  // A run of settings.songBars bars starting on a phrase (bar 1, 5, 9… or
+  // 1, 4, 7… in 3/4), wrapping to the top of the form if it runs past the end.
+  let excerpt = null;
+  function songExcerpt(song) {
+    const len = song.bars.length;
+    const numbered = song.bars.map((b, i) => Object.assign({}, b, { no: i + 1 }));
+    const n = settings.songBars;
+    if (!n) return { song: Object.assign({}, song, { bars: numbered }), range: null };
+    const group = song.meter === '3/4' ? 3 : 4;
+    const start = group * Math.floor(Math.random() * Math.ceil(len / group));
+    const bars = Array.from({ length: n }, (_, i) => numbered[(start + i) % len]);
+    // Start on the chord already sounding when the excerpt begins mid-chord.
+    if (!(bars[0].ch.length && bars[0].ch[0][0] === 0)) {
+      let held = null;
+      for (let k = 1; k <= len && !held; k++) {
+        const b = song.bars[(start - k + len) % len];
+        if (b.ch.length) held = b.ch[b.ch.length - 1];
+      }
+      if (held) bars[0] = Object.assign({}, bars[0], { ch: [[0, held[1], held[2], held[3]], ...bars[0].ch] });
+    }
+    return { song: Object.assign({}, song, { bars }), range: { start, n } };
+  }
+
+  function rangeText(range, len) {
+    if (!range) return `${len} bars`;
+    const a = range.start + 1;
+    const last = range.start + range.n;
+    if (last <= len) return `Bars ${a}–${last} of ${len}`;
+    const b = ((last - 1) % len) + 1;
+    const head = a === len ? `Bar ${len}` : `Bars ${a}–${len}`;
+    const tail = b === 1 ? 'bar 1' : `1–${b}`;
+    return `${head}, then ${tail} of ${len}` + (range.n > len ? ' (repeats)' : '');
+  }
+
+  const barNo = (m) => RP.notation.barNumber(pattern, m);
+
+  function draw() {
+    if (pattern) geom = RP.notation.render($('paper'), pattern, review, { count: settings.countDots, chart: settings.view === 'chart' });
+  }
+
+  /* ---------------- scheduling ---------------- */
+
+  function schedule(audio, pat, tempo, opts) {
+    const c = RP.audio.getCtx();
+    const m = pat.meter;
+    const spu = 60 / (tempo * m.beat);
+    const t0 = c.currentTime + 0.25;
+    const start = t0 + opts.countIn * m.units * spu;
+    const end = start + pat.totalUnits * spu;
+    const clicksUntil = opts.metronome ? end : start;
+    // opts.eighths: also click every "&" (quieter), not just the beats. 6/8 already clicks eighths.
+    const step = opts.eighths && !m.compound ? 2 : m.click;
+    for (let u = 0; t0 + u * spu < clicksUntil - 1e-6; u += step) {
+      const inBar = u % m.units;
+      RP.audio.click(audio.out, t0 + u * spu, inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0);
+    }
+    if (opts.patternAudio || opts.chordsAudio) {
+      const piano = opts.backing && audio.backing ? audio.backing : audio.out;
+      const notes = pat.events.filter((e) => !e.rest && !e.tie && e.root !== null && e.root !== undefined);
+      const bass = (root) => 40 + ((root - 4 + 12) % 12); // E2–E♭3
+      // Background: each chord held quietly from its change to the next (root low, 3rd/5th/7th above).
+      const changes = (pat.chords || []).filter((c) => c.start < pat.totalUnits);
+      changes.forEach((c, k) => {
+        if (c.root === null || c.root === undefined) return; // N.C.
+        const from = start + c.start * spu;
+        const to = start + (k + 1 < changes.length ? changes[k + 1].start : pat.totalUnits) * spu;
+        const dur = Math.max(0.1, to - from - 0.03);
+        RP.audio.tone(piano, bass(c.root), from, dur, 0.1);
+        for (const iv of c.tones || []) RP.audio.tone(piano, 55 + ((c.root + iv - 7 + 24) % 12), from, dur, 0.05);
+      });
+      // The rhythm itself: the root an octave above the bass, on every slash.
+      if (opts.patternAudio) for (const e of notes) {
+        RP.audio.tone(piano, bass(e.root) + 12, start + e.start * spu, RP.rhythm.soundUnits(pat, e) * spu * 0.9, 0.32);
+      }
+    }
+    return { t0, start, end, spu, tempo, countIn: opts.countIn };
+  }
+
+  function startRun(mode, opts, pat) {
+    const audio = RP.audio.startRun(!!opts.backing);
+    const timing = schedule(audio, pat, opts.tempo, opts);
+    run = { mode, audio, timing, pat, input: settings.input, played: [] };
+    followTop = null;
+    if (opts.onStart) opts.onStart(run);
+    setButtons();
+    requestAnimationFrame(tick);
+  }
+
+  function tick() {
+    if (!run) return;
+    const c = RP.audio.getCtx();
+    const now = c.currentTime - (c.outputLatency || 0);
+    const { timing: tm, pat } = run;
+    const m = pat.meter;
+    const count = $('count');
+    if (now < tm.start && tm.countIn) {
+      const n = Math.max(0, Math.floor((now - tm.t0) / (tm.spu * m.click)));
+      count.textContent = (n % (m.units / m.click)) + 1;
+      count.classList.toggle('rec', run.mode !== 'listen');
+      count.classList.remove('hidden');
+      if (run.mode !== 'calibrate') follow(geom[pat.events[0].index]);
+    } else {
+      count.classList.add('hidden');
+    }
+    if (run.mode !== 'calibrate' && now >= tm.start) {
+      let cur = -1;
+      for (const e of pat.events) if (tm.start + e.start * tm.spu <= now) cur = e.index;
+      moveCursor(cur);
+    }
+    beatLight(now, tm, m);
+    if (now >= tm.end + 0.35) { finish(); return; }
+    requestAnimationFrame(tick);
+  }
+
+  // Keep the line being played at the top of the window, so every line after
+  // it is in view. Scrolls (smoothly) only when the cursor reaches a new line.
+  let followTop = null;
+  function follow(g) {
+    if (!g || g.top === followTop) return;
+    followTop = g.top;
+    const header = document.querySelector('.app-header').offsetHeight;
+    const lineTop = $('paper').getBoundingClientRect().top + window.scrollY + 10 + g.top - 60; // incl. chord symbols
+    window.scrollTo({ top: Math.max(0, lineTop - header - 8), behavior: 'smooth' });
+  }
+
+  function moveCursor(i) {
+    const cur = $('cursor');
+    const g = geom[i];
+    if (!g) { cur.classList.add('hidden'); return; }
+    follow(g); // the page still scrolls along with the music when the cursor is hidden
+    if (!settings.showCursor) { cur.classList.add('hidden'); return; }
+    const paper = $('paper');
+    cur.style.left = (paper.offsetLeft + g.x - 7) + 'px';
+    cur.style.top = (paper.offsetTop + 10 + g.top - 14) + 'px';
+    cur.style.width = (g.w + 14) + 'px';
+    cur.style.height = (g.bottom - g.top + 28) + 'px';
+    cur.classList.remove('hidden');
+  }
+
+  // Visual metronome: flashes on every click position (count-in and take),
+  // whether or not the click is audible; beat 1 of each bar flashes stronger.
+  let lastBeat = -1;
+  function beatLight(now, tm, m) {
+    const light = $('beat-light');
+    const n = Math.floor((now - tm.t0) / (tm.spu * m.click) + 1e-6);
+    if (n < 0 || now > tm.end || n === lastBeat) return;
+    lastBeat = n;
+    const inBar = n % (m.units / m.click);
+    $('beat-num').textContent = inBar + 1;
+    light.classList.remove('flash', 'down');
+    void light.offsetWidth; // restart the fade
+    light.classList.add('flash');
+    if (inBar === 0) light.classList.add('down');
+  }
+
+  function clearOverlay() {
+    $('cursor').classList.add('hidden');
+    $('count').classList.add('hidden');
+    lastBeat = -1;
+    $('beat-light').classList.remove('flash', 'down');
+    $('beat-num').textContent = '';
+  }
+
+  // Wait for the piano before anything plays. Resolves false if another action
+  // (Stop, New, a different button) took over while waiting.
+  let startToken = 0;
+  async function pianoWait() {
+    const token = ++startToken;
+    if (!RP.audio.pianoLoaded()) setStatus('Loading piano…');
+    const ok = await RP.audio.pianoReady();
+    if (token !== startToken) return false;
+    if (!ok) {
+      setStatus('The piano samples couldn’t load, so there’s no piano sound. Open the app through its local server: http://localhost:4180', true);
+    }
+    pianoProblem = !ok;
+    return true;
+  }
+  let pianoProblem = false;
+
+  function stop() {
+    startToken++;
+    if (!run) return;
+    const r = run;
+    run = null;
+    if (r.input === 'mic' && (r.mode === 'record' || r.mode === 'calibrate')) RP.audio.stopCapture();
+    r.audio.stop();
+    clearOverlay();
+    setButtons();
+    setStatus('Stopped.');
+  }
+
+  function finish() {
+    const r = run;
+    run = null;
+    r.audio.stop();
+    clearOverlay();
+    setButtons();
+    if (r.mode === 'record') {
+      setStatus('Analyzing your take…');
+      setTimeout(() => analyzeTake(r), 30); // let the status paint first
+    }
+    else if (r.mode === 'calibrate') finishCalibration(r);
+    else setStatus('');
+  }
+
+  /* ---------------- input ---------------- */
+
+  let micOpen = false;
+
+  let micInputs = [];
+
+  async function refreshInputs() {
+    try {
+      micInputs = await RP.audio.listInputs();
+    } catch (e) {
+      micInputs = [];
+    }
+    syncInputList();
+  }
+
+  function syncInputList() {
+    const sel = $('mic-device');
+    sel.innerHTML = '';
+    const add = (value, text) => {
+      const o = document.createElement('option');
+      o.value = value;
+      o.textContent = text;
+      sel.append(o);
+    };
+    add('', 'System default');
+    micInputs.forEach((d, i) => { if (d.label) add(d.id, d.label); });
+    // A chosen device that's unplugged stays selected, so it's clear why it fails.
+    if (settings.micDevice && !micInputs.some((d) => d.id === settings.micDevice && d.label)) {
+      add(settings.micDevice, `${settings.micDeviceLabel || 'Chosen input'}${micInputs.some((d) => d.label) ? ' (not connected)' : ''}`);
+    }
+    sel.value = settings.micDevice;
+    // Browsers hide device names until mic access has been granted.
+    $('btn-find-inputs').classList.toggle('hidden', micInputs.some((d) => d.label));
+  }
+
+  // Each input keeps its own latency: a USB device's timing differs from a mic's.
+  async function chooseMicDevice(id) {
+    stop();
+    settings.deviceLatency[settings.micDevice] = settings.latency.mic;
+    settings.micDevice = id;
+    const d = micInputs.find((x) => x.id === id);
+    settings.micDeviceLabel = d ? d.label : '';
+    settings.latency.mic = settings.deviceLatency[id] || 0;
+    changed(false);
+    try {
+      await prepareInput();
+      setStatus(settings.latency.mic
+        ? `Using ${settings.micDeviceLabel || 'the system default input'}. Play a note and watch the level meter.`
+        : `Using ${settings.micDeviceLabel || 'the system default input'}. Play a note and watch the level meter, then run Calibrate.`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  }
+
+  async function prepareInput() {
+    RP.audio.getCtx();
+    if (settings.input === 'mic') {
+      try {
+        await RP.audio.openMic(settings.micDevice);
+      } catch (err) {
+        micOpen = false;
+        syncUI();
+        if (settings.micDevice && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+          throw new Error(`Can’t find ${settings.micDeviceLabel || 'the chosen input'}. Plug it in, or choose another input under Recording.`);
+        }
+        throw new Error('Couldn’t open the input: ' + err.message);
+      }
+      micOpen = true;
+      await refreshInputs(); // names are available now that access is granted
+      syncUI();
+    } else if (settings.input === 'midi') {
+      await RP.audio.openMidi();
+      if (!RP.audio.midiInputCount()) throw new Error('No MIDI device found — plug one in and try again.');
+    }
+  }
+
+  function beginCapture(r) {
+    if (r.input === 'mic') RP.audio.startCapture();
+  }
+
+  const capturing = (input) => run && (run.mode === 'record' || run.mode === 'calibrate') && run.input === input;
+
+  // A key / pad press starts a note; releasing the same key ends it.
+  function tap(perfMs, key) {
+    if (!capturing('keys')) return;
+    run.played.push({ t: RP.audio.perfToCtx(perfMs), end: null, key, midi: null });
+    $('tap-pad').classList.add('flash');
+  }
+
+  function release(perfMs, key) {
+    if (!capturing('keys')) return;
+    const p = run.played.slice().reverse().find((x) => x.key === key && x.end === null);
+    if (p) p.end = RP.audio.perfToCtx(perfMs);
+    $('tap-pad').classList.remove('flash');
+  }
+
+  RP.audio.onMidi((t, note, on) => {
+    if (!capturing('midi')) return;
+    if (on) {
+      run.played.push({ t, end: null, midi: note });
+    } else {
+      const p = run.played.slice().reverse().find((x) => x.midi === note && x.end === null);
+      if (p) p.end = t;
+    }
+  });
+
+  // Played onsets in AudioContext time, aligned to what the player heard.
+  function collectPlayed(r, applyLatency, withPitch) {
+    let played;
+    if (r.input === 'mic') {
+      const cap = RP.audio.stopCapture();
+      r.capture = cap;
+      if (!cap) return [];
+      const c = RP.audio.getCtx();
+      const ons = RP.analysis.detectOnsets(cap.samples, cap.sr, settings.sensitivity);
+      const ends = RP.analysis.noteEnds(cap.samples, cap.sr, ons);
+      const shift = cap.t0 - (c.outputLatency || 0);
+      played = ons.map((t, i) => ({
+        t: t + shift,
+        end: ends[i].end + shift,
+        faded: ends[i].faded,
+        midi: withPitch ? RP.analysis.pitchAt(cap.samples, cap.sr, t) : null,
+      }));
+    } else {
+      // Still held when the take stopped: it sounded until the end.
+      played = r.played
+        .map((p) => ({ t: p.t, end: p.end === null ? r.timing.end + 0.35 : p.end, midi: withPitch ? p.midi : null }))
+        .sort((a, b) => a.t - b.t);
+    }
+    if (applyLatency) {
+      const L = (settings.latency[r.input] || 0) / 1000;
+      played.forEach((p) => { p.t -= L; p.end -= L; });
+    }
+    return played;
+  }
+
+  function expectedOf(pat, tm) {
+    // A tied continuation is part of the note before it: no new attack.
+    return pat.events.filter((e) => !e.rest && !e.tie).map((e) => {
+      let k = e.index + 1;
+      while (pat.events[k] && pat.events[k].tie) k++;
+      const next = pat.events[k];
+      return {
+        index: e.index, t: tm.start + e.start * tm.spu, root: e.root,
+        dur: RP.rhythm.soundUnits(pat, e) * tm.spu, beforeRest: !!next && next.rest,
+      };
+    });
+  }
+
+  /* ---------------- transport ---------------- */
+
+  async function listen() {
+    if (!pattern) return;
+    stop();
+    RP.audio.getCtx(); // resume audio while still inside the click
+    if (!await pianoWait()) return;
+    if (!pianoProblem) setStatus('Listening…');
+    startRun('listen', {
+      tempo: settings.tempo, countIn: settings.countIn, metronome: true, patternAudio: true, eighths: settings.clickEighths,
+    }, pattern);
+  }
+
+  async function record() {
+    if (!pattern) return;
+    stop();
+    try {
+      await prepareInput();
+    } catch (err) {
+      setStatus(err.message, true);
+      return;
+    }
+    if (!await pianoWait()) return;
+    review = null;
+    draw();
+    $('take-bar').classList.add('hidden');
+    if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — tap along after the count-in…' : 'Recording — play along after the count-in…');
+    startRun('record', {
+      tempo: settings.tempo, countIn: settings.countIn,
+      metronome: settings.metronome, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, eighths: settings.clickEighths, onStart: beginCapture,
+    }, pattern);
+  }
+
+  async function calibrate() {
+    stop();
+    try {
+      await prepareInput();
+    } catch (err) {
+      setStatus(err.message, true);
+      return;
+    }
+    const events = Array.from({ length: 8 }, (_, i) => ({
+      index: i, measure: i >> 2, pos: (i % 4) * 4, start: i * 4, units: 4, vf: 'q', rest: false, root: null,
+    }));
+    const calPat = { meter: METERS['4/4'], events, totalUnits: 32, measures: 2 };
+    setStatus('Calibrating: after 4 count-in clicks, play or tap exactly with the next 8 clicks.');
+    startRun('calibrate', { tempo: 90, countIn: 1, metronome: true, patternAudio: false, onStart: beginCapture }, calPat);
+  }
+
+  function finishCalibration(r) {
+    const played = collectPlayed(r, false, false);
+    const rep = RP.analysis.grade(expectedOf(r.pat, r.timing), played, {
+      tolMs: 1000, beatSec: r.timing.spu * 4, checkPitch: false, endT: r.timing.end,
+    });
+    const offs = rep.results.filter((x) => x.off !== undefined).map((x) => x.off).sort((a, b) => a - b);
+    if (offs.length < 5) {
+      setStatus(`Only caught ${offs.length} of 8 notes — try calibrating again${r.input === 'mic' ? ' (raise mic sensitivity?)' : ''}.`, true);
+      return;
+    }
+    const median = offs[offs.length >> 1];
+    settings.latency[r.input] = Math.round(median * 1000);
+    save();
+    syncUI();
+    setStatus(`Calibrated: latency ${settings.latency[r.input]} ms (${offs.length}/8 notes heard).`);
+  }
+
+  async function replay() {
+    if (!lastTake) return;
+    stop();
+    RP.audio.getCtx();
+    if (!await pianoWait()) return;
+    const take = lastTake;
+    const pat = pattern;
+    // No metronome or count-in: your take with the chords and rhythm over it.
+    startRun('review', {
+      tempo: take.timing.tempo, countIn: 0, metronome: false, patternAudio: true, backing: true,
+      onStart: (r) => {
+        const c = RP.audio.getCtx();
+        const shift = r.timing.start - take.timing.start;
+        if (take.input === 'mic' && take.capture) {
+          const L = (settings.latency.mic || 0) / 1000 + (c.outputLatency || 0);
+          const when = take.capture.t0 + shift - L;
+          const now = c.currentTime + 0.02;
+          RP.audio.playBuffer(r.audio.out, take.capture.samples, take.capture.sr, Math.max(now, when), Math.max(0, now - when));
+        } else {
+          for (const p of take.played) {
+            const when = p.t + shift;
+            const dur = Math.max(0.08, Math.min(4, p.end - p.t));
+            if (when > c.currentTime) RP.audio.tone(r.audio.out, p.midi ? Math.round(p.midi) : 60, when, dur, 0.3);
+          }
+        }
+      },
+    }, pat);
+    if (!pianoProblem) setStatus('Playing back your take…');
+  }
+
+  /* ---------------- report ---------------- */
+
+  function analyzeTake(r) {
+    const checkPitch = settings.checkPitch && r.input !== 'keys';
+    const played = collectPlayed(r, true, checkPitch);
+    if (r.input === 'mic' && !played.length) {
+      setStatus('Didn’t hear any notes — check the mic (watch the level meter) or raise mic sensitivity.', true);
+    } else {
+      setStatus('');
+    }
+    const tm = r.timing;
+    const rep = RP.analysis.grade(expectedOf(r.pat, tm), played, {
+      tolMs: settings.tolMs, beatSec: tm.spu * r.pat.meter.beat, checkPitch, endT: tm.end,
+      checkLength: settings.checkLength, minHold: settings.minHold / 100,
+    });
+    Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played });
+    lastTake = rep;
+    takes.push(rep.score);
+
+    review = { notes: {}, extras: [] };
+    const toU = (t) => (t - tm.start) / tm.spu;
+    for (const x of rep.results) {
+      const e = r.pat.events[x.index];
+      const wrongLen = x.len === 'short' || x.len === 'long';
+      const tip = [`Bar ${barNo(e.measure)}, beat ${Math.floor(e.pos / r.pat.meter.beat) + 1}`];
+      if (x.status === 'miss') tip.push('missed');
+      else {
+        tip.push(`${fmtMs(x.off * 1000)} ms (${x.status === 'hit' ? 'on time' : x.status})`);
+        if (x.held !== null && x.held !== undefined) tip.push(`held ${Math.max(0, Math.round(x.held * 100))}%${x.len === 'long' ? ', rang into the rest' : ''}`);
+        if (x.rootOk === false) tip.push(`played ${NOTE_NAMES[x.playedPc]}`);
+      }
+      const t = tm.start + e.start * tm.spu + (x.off || 0);
+      const end = x.playedEnd === null || x.playedEnd === undefined ? t + 0.1 : x.playedEnd;
+      review.notes[x.index] = {
+        color: wrongLen ? MARK.length : MARK[x.status],
+        missed: x.status === 'miss',
+        u0: toU(t), u1: toU(end),
+        rootWrong: x.rootOk === false,
+        tip: tip.join(': ').replace(': ', ' — ').replace(/: /g, ', '),
+      };
+    }
+    review.extras = rep.extras.map((p) => ({ u0: toU(p.t), u1: toU(p.end === null || p.end === undefined ? p.t + 0.1 : p.end) }));
+    draw();
+    showReport(rep);
+  }
+
+  const fmtMs = (ms) => (ms > 0 ? '+' : ms < 0 ? '−' : '') + Math.abs(Math.round(ms));
+
+  function showReport(rep) {
+    $('take-bar').classList.remove('hidden');
+    const stats = [
+      ['Score', rep.score + '%', true],
+      ['Hit', `${rep.hits + rep.near}/${rep.total}`],
+      ['On time', rep.hits],
+      ['Early/late', rep.near],
+      ['Missed', rep.misses],
+      ['Extra', rep.extras.length],
+      ['Avg', fmtMs(rep.mean) + ' ms'],
+      ['Spread', '±' + Math.round(rep.sd) + ' ms'],
+    ];
+    if (rep.lengthChecked) stats.push(['Length OK', `${rep.lengthChecked - rep.short - rep.long}/${rep.lengthChecked}`]);
+    if (rep.rootsChecked) stats.push(['Root OK', `${rep.rootsRight}/${rep.rootsChecked}`]);
+    $('stats').innerHTML = stats
+      .map(([k, v, big]) => `<span class="stat${big ? ' big' : ''}"><b>${v}</b> ${k}</span>`)
+      .join('');
+
+    const tips = [];
+    if (rep.total && rep.hits === rep.total && !rep.extras.length && !rep.short && !rep.long) tips.push('Clean take — every note on time. Try a faster tempo or the next level.');
+    const timed = rep.hits + rep.near;
+    if (timed >= 3 && Math.abs(rep.mean) > Math.max(15, settings.tolMs * 0.4)) {
+      tips.push(`On average you were ${Math.round(Math.abs(rep.mean))} ms ${rep.mean > 0 ? 'behind' : 'ahead of'} the beat.`);
+      if (!settings.latency[rep.input] && rep.input !== 'keys') tips.push('If it felt in time, run Calibrate to correct for audio latency.');
+    }
+    const perBar = new Map();
+    for (const x of rep.results) {
+      const m = pattern.events[x.index].measure;
+      const b = perBar.get(m) || { off: 0, n: 0 };
+      b.n++;
+      if (x.status !== 'hit' || x.len === 'short' || x.len === 'long') b.off++;
+      perBar.set(m, b);
+    }
+    let worst = null;
+    for (const [m, b] of perBar) if (b.off && (!worst || b.off / b.n > worst.r)) worst = { m, r: b.off / b.n, b };
+    if (worst) tips.push(`Bar ${barNo(worst.m)} needs the most work (${worst.b.off} of ${worst.b.n} notes off).`);
+    if (rep.short) tips.push(`${rep.short} note${rep.short > 1 ? 's' : ''} cut short — hold each one for its full value.`);
+    if (rep.long) tips.push(`${rep.long} note${rep.long > 1 ? 's' : ''} rang on into a rest — stop the sound on the rest.`);
+    if (rep.extras.length) tips.push(`${rep.extras.length} extra note${rep.extras.length > 1 ? 's' : ''} — watch the rests.`);
+    if (rep.rootsChecked && rep.rootsRight < rep.rootsChecked) tips.push(`Wrong root on ${rep.rootsChecked - rep.rootsRight} note${rep.rootsChecked - rep.rootsRight > 1 ? 's' : ''}.`);
+    $('insight').textContent = tips.join(' ');
+
+    const best = Math.max(...takes);
+    $('takes').innerHTML = 'Takes: ' + takes
+      .map((s, i) => (s === best ? `<b>${i + 1}: ${s}%</b>` : `${i + 1}: ${s}%`))
+      .join(' · ');
+  }
+
+  /* ---------------- keyboard, resize, meter ---------------- */
+
+  document.addEventListener('keydown', (ev) => {
+    if (run && (run.mode === 'record' || run.mode === 'calibrate') && run.input === 'keys') {
+      if (ev.key === 'Escape') stop();
+      else if (!ev.repeat) tap(ev.timeStamp, ev.code);
+      ev.preventDefault();
+      return;
+    }
+    const tag = ev.target.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'n') newPattern();
+    else if (k === 'l') listen();
+    else if (k === 'r') record();
+    else if (k === 'escape') stop();
+    else if (k === ' ') { if (run) stop(); else listen(); }
+    else return;
+    ev.preventDefault();
+  });
+
+  document.addEventListener('keyup', (ev) => release(ev.timeStamp, ev.code));
+
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      draw();
+    }, 120);
+  });
+
+  setInterval(() => {
+    if (micOpen) $('mic-level').style.width = Math.min(100, RP.audio.micLevel() * 160) + '%';
+  }, 60);
+
+  buildUI();
+  syncUI();
+  newPattern();
+  RP.audio.getCtx(); // start loading the piano now, so it's ready for the first play
+  refreshInputs();
+})(window.RP = window.RP || {});
