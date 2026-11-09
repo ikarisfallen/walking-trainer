@@ -242,6 +242,7 @@
     $('latency').value = settings.latency[settings.input];
     $('input-hint').textContent = HINTS[settings.input];
     $('tap-pad').classList.toggle('hidden', settings.input !== 'keys');
+    fitScore();
     $('meter-wrap').classList.toggle('hidden', settings.input !== 'mic' || !micOpen);
   }
 
@@ -327,7 +328,19 @@
   const barNo = (m) => RP.notation.barNumber(pattern, m);
 
   function draw() {
+    fitScore(); // first, so the paper's width is final before rendering
     if (pattern) geom = RP.notation.render($('paper'), pattern, review, { count: settings.countDots, chart: settings.view === 'chart' });
+  }
+
+  // The score scrolls inside its own box, which fills the window below what's
+  // above it (and above the tap pad), so the controls stay put.
+  function fitScore() {
+    const wrap = $('paper-wrap');
+    const header = document.querySelector('.app-header').offsetHeight;
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    const pad = $('tap-pad').classList.contains('hidden') ? 0 : $('tap-pad').offsetHeight + 12;
+    wrap.style.maxHeight = Math.max(260, window.innerHeight - top - pad - 20) + 'px';
+    wrap.style.scrollMarginTop = header + 8 + 'px';
   }
 
   /* ---------------- scheduling ---------------- */
@@ -373,6 +386,8 @@
     const timing = schedule(audio, pat, opts.tempo, opts);
     run = { mode, audio, timing, pat, input: settings.input, played: [] };
     followTop = null;
+    fitScore();
+    $('paper-wrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // the whole score box in view
     if (opts.onStart) opts.onStart(run);
     setButtons();
     requestAnimationFrame(tick);
@@ -404,15 +419,18 @@
     requestAnimationFrame(tick);
   }
 
-  // Keep the line being played at the top of the window, so every line after
-  // it is in view. Scrolls (smoothly) only when the cursor reaches a new line.
+  // When the score is taller than its box, keep the line being played at the
+  // top of the box so the lines after it are in view. Scrolls (smoothly) only
+  // when the cursor reaches a new line, and never when the whole score fits.
   let followTop = null;
   function follow(g) {
     if (!g || g.top === followTop) return;
     followTop = g.top;
-    const header = document.querySelector('.app-header').offsetHeight;
-    const lineTop = $('paper').getBoundingClientRect().top + window.scrollY + 10 + g.top - 60; // incl. chord symbols
-    window.scrollTo({ top: Math.max(0, lineTop - header - 8), behavior: 'smooth' });
+    const wrap = $('paper-wrap');
+    if (wrap.scrollHeight <= wrap.clientHeight + 1) return;
+    const first = geom.find(Boolean);
+    const lineTop = first && g.top === first.top ? 0 : $('paper').offsetTop + 10 + g.top - 64; // incl. chord symbols
+    wrap.scrollTo({ top: Math.max(0, lineTop), behavior: 'smooth' });
   }
 
   function moveCursor(i) {
@@ -790,6 +808,7 @@
 
   function showReport(rep) {
     $('take-bar').classList.remove('hidden');
+    fitScore();
     const stats = [
       ['Score', rep.score + '%', true],
       ['Hit', `${rep.hits + rep.near}/${rep.total}`],

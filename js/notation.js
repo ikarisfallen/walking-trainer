@@ -70,26 +70,33 @@
     // Up to four bars per line; a new section starts a new line.
     // Lines hold 4, 2 or 1 bars so 4-bar phrases stay whole or split in half.
     const rows = [];
+    const crowded = new Set(); // lines cut short only because 4 bars wouldn't fit
     for (let m = 0; m < measures;) {
       let size = 1;
+      let tooWide = false;
       for (const k of [4, 2]) {
         const bars = Array.from({ length: k }, (_, j) => m + j);
         if (bars[k - 1] >= measures) continue;
         if (bars.slice(1).some(sectionOf)) continue;
-        if (bars.reduce((a, b) => a + need[b], 0) > avail) continue;
+        if (bars.reduce((a, b) => a + need[b], 0) > avail) { tooWide = true; continue; }
         size = k;
         break;
       }
+      if (tooWide) crowded.add(rows.length);
       rows.push(Array.from({ length: size }, (_, j) => m + j));
       m += size;
     }
     const place = [];
     rows.forEach((r, line) => {
-      const total = r.reduce((a, m) => a + need[m], 0);
-      // Stretch to the full width, except a short last line.
-      const scale = line === rows.length - 1 && r.length < 4 ? Math.min(avail / total, 1.25) : avail / total;
+      // A full line stretches to the width. A shorter one (before a new
+      // section, or at the end) keeps bars as wide as a quarter of the line, so
+      // its bars match the others and the line simply ends early.
+      const short = r.length < 4 && !crowded.has(line);
+      const want = short ? r.map((m) => Math.max(need[m], avail / 4)) : r.map((m) => need[m]);
+      const total = want.reduce((a, w) => a + w, 0);
+      const scale = short ? Math.min(1, avail / total) : avail / total;
       let x = 10;
-      r.forEach((m, col) => { place[m] = { line, col, x, w: need[m] * scale }; x += need[m] * scale; });
+      r.forEach((m, col) => { place[m] = { line, col, x, w: want[col] * scale }; x += want[col] * scale; });
     });
     const lines = rows.length;
 

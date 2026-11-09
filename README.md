@@ -46,15 +46,18 @@ and some browsers only allow the microphone / MIDI on `localhost` or https.
    is tied, as a jazz push: it's played early with bar 4's chord. A tied note
    is one attack — don't replay it on the tied-to beat — and its length counts
    both halves.
-   Lines of music hold 4, 2 or 1 bars so phrases stay together.
+   Lines of music hold 4, 2 or 1 bars so phrases stay together. A line with
+   fewer than 4 bars (before a new section, or at the end) keeps its bars the
+   usual width and ends early rather than stretching across the page.
 3. **Practice on → Random** — random bars instead of a song: choose the bar
    count (2–32, with **Bars** at the top), time signature, which of the 12 roots can appear (default just C) and
    the max root changes per bar.
 4. **Listen** (L) — count-in, metronome, the current chord held quietly in the
    background (root low, 3rd/5th/7th above), and the chord's root an octave up on
-   every slash, with a cursor following along. During Listen and Record the page
-   scrolls with the cursor, keeping the line you're on at the top so the lines
-   after it are in view.
+   every slash, with a cursor following along. The score scrolls inside its own
+   white box (the controls stay where they are), and only when it's too tall
+   to fit: then, during Listen and Record, it keeps the line you're on at the
+   top so the lines after it are in view.
 5. **Record** (R) — count-in, then play along. Input can be:
    - **Audio** — pick a mic or USB device (such as a Mustang Micro) under *Audio
      input*, then Calibrate; each input keeps its own latency. Onset detection finds your notes; with *Check root pitch*
@@ -117,7 +120,7 @@ slashes.)
 
 **Show cursor** (on by default, next to Show count) highlights each note as
 it's played during Listen and Record. Turn it off to keep your place yourself,
-as in a real reading; the page still scrolls line by line.
+as in a real reading; the score still scrolls line by line.
 
 **Esc** stops; **Space** toggles Listen.
 

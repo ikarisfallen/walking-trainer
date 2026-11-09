@@ -130,7 +130,7 @@ main { min-width: 0; }
 .mic-meter div { height: 100%; width: 0; background: var(--good); transition: width 60ms linear; }
 
 /* Sheet music always sits on white paper, in both themes. */
-.paper-wrap { position: relative; }
+.paper-wrap { position: relative; overflow-y: auto; scrollbar-gutter: stable; border-radius: var(--radius); }
 .paper {
   background: #fff; color: #000; border-radius: var(--radius); border: 1px solid var(--border);
   box-shadow: var(--shadow); padding: 10px 0; min-height: 180px; overflow: hidden;
