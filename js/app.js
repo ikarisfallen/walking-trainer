@@ -19,7 +19,7 @@
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
     level: 2, meter: '4/4', measures: 4, songBars: 0, tempo: 80, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickEighths: false, backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickEighths: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -131,6 +131,22 @@
     $('show-cursor').onchange = () => { settings.showCursor = $('show-cursor').checked; changed(false); if (!settings.showCursor) $('cursor').classList.add('hidden'); };
     $('click-vol').oninput = () => { settings.clickVol = +$('click-vol').value; changed(false); };
     $('click-eighths').onchange = () => { settings.clickEighths = $('click-eighths').checked; changed(false); };
+    $('swing').onchange = () => { settings.swing = +$('swing').value; changed(false); drawProgress(); };
+    $('progress-filter').onchange = () => { settings.progressFilter = $('progress-filter').value; changed(false); drawProgress(); };
+    $('progress-metric').onchange = () => { settings.progressMetric = $('progress-metric').value; changed(false); drawProgress(); };
+    $('progress-csv').onclick = () => {
+      const url = URL.createObjectURL(new Blob([RP.progress.toCsv()], { type: 'text/csv' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'rhythm-practice-progress.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    $('progress-clear').onclick = () => {
+      if (!confirm('Delete every saved take from the progress log? This can\u2019t be undone.')) return;
+      RP.progress.clear();
+      drawProgress();
+    };
     $('backing-vol').oninput = () => { settings.backingVol = +$('backing-vol').value; changed(false); };
 
     $('inputs').querySelectorAll('button').forEach((b) => {
@@ -216,6 +232,9 @@
     $('view').value = settings.view;
     $('click-vol').value = settings.clickVol;
     $('click-eighths').checked = settings.clickEighths;
+    $('swing').value = String(settings.swing);
+    $('progress-filter').value = settings.progressFilter;
+    $('progress-metric').value = settings.progressMetric;
     $('click-vol-out').textContent = settings.clickVol + '%';
     RP.audio.setClickVolume(settings.clickVol / 100);
     $('backing-vol').value = settings.backingVol;
@@ -353,11 +372,20 @@
     const start = t0 + opts.countIn * m.units * spu;
     const end = start + pat.totalUnits * spu;
     const clicksUntil = opts.metronome ? end : start;
+    // Swing moves every "&" (and the 16ths around it) later; see RP.rhythm.swingUnits.
+    const swing = opts.swing || 0.5;
+    const sw = (u) => RP.rhythm.swingUnits(u, m, swing);
+    const at = (u) => start + sw(u) * spu; // pattern position (units) → time
+    const noteAt = (e) => (e.triplet ? start + e.start * spu : at(e.start));
+    const noteEnd = (e) => {
+      const u = e.start + RP.rhythm.soundUnits(pat, e);
+      return e.triplet ? start + u * spu : at(u);
+    };
     // opts.eighths: also click every "&" (quieter), not just the beats. 6/8 already clicks eighths.
     const step = opts.eighths && !m.compound ? 2 : m.click;
-    for (let u = 0; t0 + u * spu < clicksUntil - 1e-6; u += step) {
+    for (let u = 0; t0 + sw(u) * spu < clicksUntil - 1e-6; u += step) {
       const inBar = u % m.units;
-      RP.audio.click(audio.out, t0 + u * spu, inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0);
+      RP.audio.click(audio.out, t0 + sw(u) * spu, inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0);
     }
     if (opts.patternAudio || opts.chordsAudio) {
       const piano = opts.backing && audio.backing ? audio.backing : audio.out;
@@ -375,10 +403,11 @@
       });
       // The rhythm itself: the root an octave above the bass, on every slash.
       if (opts.patternAudio) for (const e of notes) {
-        RP.audio.tone(piano, bass(e.root) + 12, start + e.start * spu, RP.rhythm.soundUnits(pat, e) * spu * 0.9, 0.32);
+        RP.audio.tone(piano, bass(e.root) + 12, noteAt(e), (noteEnd(e) - noteAt(e)) * 0.9, 0.32);
       }
     }
-    return { t0, start, end, spu, tempo, countIn: opts.countIn };
+    const unitAt = (t) => RP.rhythm.unswingUnits((t - start) / spu, m, swing); // time → written position
+    return { t0, start, end, spu, tempo, swing, countIn: opts.countIn, noteAt, noteEnd, unitAt };
   }
 
   function startRun(mode, opts, pat) {
@@ -411,7 +440,7 @@
     }
     if (run.mode !== 'calibrate' && now >= tm.start) {
       let cur = -1;
-      for (const e of pat.events) if (tm.start + e.start * tm.spu <= now) cur = e.index;
+      for (const e of pat.events) if (tm.noteAt(e) <= now) cur = e.index;
       moveCursor(cur);
     }
     beatLight(now, tm, m);
@@ -656,8 +685,8 @@
       while (pat.events[k] && pat.events[k].tie) k++;
       const next = pat.events[k];
       return {
-        index: e.index, t: tm.start + e.start * tm.spu, root: e.root,
-        dur: RP.rhythm.soundUnits(pat, e) * tm.spu, beforeRest: !!next && next.rest,
+        index: e.index, t: tm.noteAt(e), root: e.root, offbeat: e.start % pat.meter.beat !== 0,
+        dur: tm.noteEnd(e) - tm.noteAt(e), beforeRest: !!next && next.rest,
       };
     });
   }
@@ -671,7 +700,7 @@
     if (!await pianoWait()) return;
     if (!pianoProblem) setStatus('Listening…');
     startRun('listen', {
-      tempo: settings.tempo, countIn: settings.countIn, metronome: true, patternAudio: true, eighths: settings.clickEighths,
+      tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn, metronome: true, patternAudio: true, eighths: settings.clickEighths,
     }, pattern);
   }
 
@@ -690,7 +719,7 @@
     $('take-bar').classList.add('hidden');
     if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — tap along after the count-in…' : 'Recording — play along after the count-in…');
     startRun('record', {
-      tempo: settings.tempo, countIn: settings.countIn,
+      tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn,
       metronome: settings.metronome, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, eighths: settings.clickEighths, onStart: beginCapture,
     }, pattern);
   }
@@ -737,7 +766,7 @@
     const pat = pattern;
     // No metronome or count-in: your take with the chords and rhythm over it.
     startRun('review', {
-      tempo: take.timing.tempo, countIn: 0, metronome: false, patternAudio: true, backing: true,
+      tempo: take.timing.tempo, swing: take.timing.swing, countIn: 0, metronome: false, patternAudio: true, backing: true,
       onStart: (r) => {
         const c = RP.audio.getCtx();
         const shift = r.timing.start - take.timing.start;
@@ -773,12 +802,13 @@
       tolMs: settings.tolMs, beatSec: tm.spu * r.pat.meter.beat, checkPitch, endT: tm.end,
       checkLength: settings.checkLength, minHold: settings.minHold / 100,
     });
-    Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played });
+    Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played }, feelStats(rep, r.pat, tm));
     lastTake = rep;
     takes.push(rep.score);
+    logTake(rep, r.pat);
 
     review = { notes: {}, extras: [] };
-    const toU = (t) => (t - tm.start) / tm.spu;
+    const toU = (t) => tm.unitAt(t); // swung times drawn at their written place
     for (const x of rep.results) {
       const e = r.pat.events[x.index];
       const wrongLen = x.len === 'short' || x.len === 'long';
@@ -789,7 +819,7 @@
         if (x.held !== null && x.held !== undefined) tip.push(`held ${Math.max(0, Math.round(x.held * 100))}%${x.len === 'long' ? ', rang into the rest' : ''}`);
         if (x.rootOk === false) tip.push(`played ${NOTE_NAMES[x.playedPc]}`);
       }
-      const t = tm.start + e.start * tm.spu + (x.off || 0);
+      const t = tm.noteAt(e) + (x.off || 0);
       const end = x.playedEnd === null || x.playedEnd === undefined ? t + 0.1 : x.playedEnd;
       review.notes[x.index] = {
         color: wrongLen ? MARK.length : MARK[x.status],
@@ -802,6 +832,66 @@
     review.extras = rep.extras.map((p) => ({ u0: toU(p.t), u1: toU(p.end === null || p.end === undefined ? p.t + 0.1 : p.end) }));
     draw();
     showReport(rep);
+  }
+
+  /* ---------------- progress log ---------------- */
+
+  // Takes are comparable when the feel and the kind of rhythm match.
+  const noteValues = () => ['w', 'h', 'q', '8', '16'].filter((k) => settings.durations[k]).join(' ');
+  const setupKey = () => [settings.swing, noteValues(), settings.restPct, !!settings.dotted, !!settings.syncopation, !!settings.triplets].join('|');
+
+  function logTake(rep, pat) {
+    const songMode = settings.source === 'song' && SONGS.length > 0;
+    RP.progress.add({
+      t: Date.now(),
+      song: songMode ? settings.song : 'Random',
+      range: songMode && excerpt ? rangeText(excerpt.range, currentSong().bars.length) : `${pat.measures} bars`,
+      tempo: rep.timing.tempo, swing: rep.timing.swing, notes: noteValues(), rests: settings.restPct, phrase: settings.phrase,
+      input: rep.input, setup: setupKey(),
+      score: rep.score, hit: rep.hits + rep.near, total: rep.total, extras: rep.extras.length,
+      mean: Math.round(rep.mean), sd: Math.round(rep.sd),
+      beatSd: rep.onBeat ? Math.round(rep.onBeat.sd) : null,
+      andSd: rep.offBeat ? Math.round(rep.offBeat.sd) : null,
+      andAt: rep.playedSwing === null ? null : Math.round(rep.playedSwing * 1000) / 1000,
+    });
+    drawProgress();
+  }
+
+  function drawProgress() {
+    RP.progress.render($('progress'), {
+      filter: settings.progressFilter, metric: settings.progressMetric, setupKey: setupKey(), swing: settings.swing,
+    });
+  }
+
+  // Timing on the beats and on the "&"s apart, and the swing actually played:
+  // where each "&" eighth landed, as a share of its beat (50% straight, 67% triplet).
+  function feelStats(rep, pat, tm) {
+    const spread = (xs) => {
+      if (!xs.length) return null;
+      const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+      return { mean, sd: Math.sqrt(xs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / xs.length), n: xs.length };
+    };
+    const timed = rep.results.filter((x) => x.off !== undefined);
+    const onBeat = spread(timed.filter((x) => !x.offbeat).map((x) => x.off * 1000));
+    const offBeat = spread(timed.filter((x) => x.offbeat).map((x) => x.off * 1000));
+    // Swing is where the & falls between your own beats, so measure from where
+    // you put the beats (this also cancels any leftover latency).
+    const beatShift = onBeat ? onBeat.mean / 1000 : 0;
+    const beat = pat.meter.beat;
+    const beatSec = tm.spu * beat;
+    const ands = [];
+    if (!pat.meter.compound) {
+      for (const x of timed) {
+        const e = pat.events[x.index];
+        if (e.triplet || Math.abs((e.start % beat) - beat / 2) > 1e-6) continue;
+        const beatT = tm.start + (e.start - beat / 2) * tm.spu; // beats themselves aren't swung
+        ands.push((tm.noteAt(e) + x.off - beatT - beatShift) / beatSec);
+      }
+    }
+    return {
+      onBeat, offBeat,
+      playedSwing: ands.length >= 3 ? ands.reduce((a, b) => a + b, 0) / ands.length : null,
+    };
   }
 
   const fmtMs = (ms) => (ms > 0 ? '+' : ms < 0 ? '−' : '') + Math.abs(Math.round(ms));
@@ -819,6 +909,11 @@
       ['Avg', fmtMs(rep.mean) + ' ms'],
       ['Spread', '±' + Math.round(rep.sd) + ' ms'],
     ];
+    if (rep.onBeat && rep.offBeat) {
+      stats.push(['on beats', `±${Math.round(rep.onBeat.sd)} ms`]);
+      stats.push(['on &s', `±${Math.round(rep.offBeat.sd)} ms`]);
+    }
+    if (rep.playedSwing !== null) stats.push(['& at', `${Math.round(rep.playedSwing * 100)}% of beat`]);
     if (rep.lengthChecked) stats.push(['Length OK', `${rep.lengthChecked - rep.short - rep.long}/${rep.lengthChecked}`]);
     if (rep.rootsChecked) stats.push(['Root OK', `${rep.rootsRight}/${rep.rootsChecked}`]);
     $('stats').innerHTML = stats
@@ -831,6 +926,16 @@
     if (timed >= 3 && Math.abs(rep.mean) > Math.max(15, settings.tolMs * 0.4)) {
       tips.push(`On average you were ${Math.round(Math.abs(rep.mean))} ms ${rep.mean > 0 ? 'behind' : 'ahead of'} the beat.`);
       if (!settings.latency[rep.input] && rep.input !== 'keys') tips.push('If it felt in time, run Calibrate to correct for audio latency.');
+    }
+    if (rep.onBeat && rep.offBeat && rep.onBeat.n >= 3 && rep.offBeat.n >= 3 && rep.offBeat.sd > rep.onBeat.sd * 1.5 + 5) {
+      tips.push('Your beats are steadier than your &s — the &s are where to focus.');
+    }
+    if (rep.playedSwing !== null) {
+      const want = rep.timing.swing;
+      const got = rep.playedSwing;
+      if (Math.abs(got - want) >= 0.04) {
+        tips.push(`Your &s landed at ${Math.round(got * 100)}% of the beat; the Feel is set to ${Math.round(want * 100)}% (${got > want ? 'swung harder' : 'straighter'} than that).`);
+      }
     }
     const perBar = new Map();
     for (const x of rep.results) {
@@ -883,6 +988,7 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       draw();
+      drawProgress();
     }, 120);
   });
 
@@ -893,6 +999,7 @@
   buildUI();
   syncUI();
   newPattern();
+  drawProgress();
   RP.audio.getCtx(); // start loading the piano now, so it's ready for the first play
   refreshInputs();
 })(window.RP = window.RP || {});

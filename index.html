@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rhythm Practice</title>
-  <link rel="stylesheet" href="styles.css?v=1794187149">
+  <link rel="stylesheet" href="styles.css?v=1794361953">
 </head>
 <body>
   <header class="app-header">
@@ -28,6 +28,15 @@
       <input id="click-vol" type="range" min="0" max="200" step="5">
       <output id="click-vol-out" for="click-vol"></output>
       <label class="click-eighths" title="Also click every &amp; (quieter), not just the beats"><input type="checkbox" id="click-eighths"> 8ths</label>
+    </div>
+    <div class="tempo-box" title="Where the &amp; of each beat falls: halfway (straight) or later (swung). Listen, the 8ths click and grading all follow it. Eighths are still written straight, as in jazz charts.">
+      <label for="swing">Feel</label>
+      <select id="swing">
+        <option value="0.5">Straight</option>
+        <option value="0.58">Light swing</option>
+        <option value="0.62">Medium swing</option>
+        <option value="0.667">Triplet swing</option>
+      </select>
     </div>
   </header>
 
@@ -184,16 +193,43 @@
       </div>
       <button id="tap-pad" class="tap-pad hidden">Tap here (or press any key)</button>
 
+      <section class="card progress" id="progress">
+        <div class="progress-head">
+          <h2>Progress</h2>
+          <label>Show <select id="progress-filter">
+            <option value="setup">Takes like this one (same feel, note values, rests)</option>
+            <option value="feel">Same feel</option>
+            <option value="all">All takes</option>
+          </select></label>
+          <label>Measure <select id="progress-metric">
+            <option value="sd">Spread, all notes</option>
+            <option value="andSd">Spread on the &amp;s</option>
+            <option value="beatSd">Spread on the beats</option>
+            <option value="score">Score</option>
+            <option value="tempo">Tempo</option>
+          </select></label>
+        </div>
+        <p class="progress-summary"></p>
+        <div class="progress-chart"></div>
+        <div class="progress-legend"><span><i class="pg-key-dot"></i>Each take</span><span><i class="pg-key-line"></i>Average of the last 5</span><span>Spread: lower is tighter. Hover a dot for details.</span></div>
+        <div class="progress-table"></div>
+        <div class="progress-actions">
+          <button class="btn small" id="progress-csv">Export CSV</button>
+          <button class="link" id="progress-clear">Clear log</button>
+        </div>
+      </section>
+
     </main>
   </div>
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1794187149"></script>
-  <script src="js/rhythm.js?v=1794187149"></script>
-  <script src="js/notation.js?v=1794187149"></script>
-  <script src="js/audio.js?v=1794187149"></script>
-  <script src="js/analysis.js?v=1794187149"></script>
-  <script src="js/app.js?v=1794187149"></script>
+  <script src="songs.js?v=1794361953"></script>
+  <script src="js/rhythm.js?v=1794361953"></script>
+  <script src="js/notation.js?v=1794361953"></script>
+  <script src="js/audio.js?v=1794361953"></script>
+  <script src="js/analysis.js?v=1794361953"></script>
+  <script src="js/progress.js?v=1794361953"></script>
+  <script src="js/app.js?v=1794361953"></script>
 </body>
 </html>

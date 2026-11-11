@@ -118,6 +118,31 @@ printed music, so the spacing no longer hints at how long each note is.
 (The chart view always spaces the small rhythm by time, to keep it over the
 slashes.)
 
+**Feel** (in the header) sets where the "&" of each beat falls: *Straight*
+(halfway), *Light swing* (58% of the beat), *Medium swing* (62%) or *Triplet
+swing* (67%, the third triplet). Listen, the 8ths click and grading all follow
+it, so a swung "&" counts as on time. The eighths are still written straight, as
+on a jazz chart. 6/8 and written triplets aren't swung.
+
+After each take the summary also shows your spread **on beats** and **on &s**
+separately, and **& at**: where your "&" eighths actually landed between your
+own beats (50% straight, 67% triplet swing), measured from where you put the
+beats. A tip says when that's well off the Feel, or when your &s are much
+looser than your beats.
+
+**Progress** (under the score) keeps every graded take in this browser: song,
+bars, tempo, feel, note values, rests, score, average offset and spread (all,
+beats, &s) and the swing you played. Pick what to show (*Takes like this one* —
+same feel, note values and rests — *Same feel*, or *All takes*) and the measure
+to chart. Each take is a dot, the line is the average of the last 5, and dashed
+lines mark new days; hover a dot for its details. The table lists the latest
+takes. **Export CSV** downloads the whole log; **Clear log** deletes it.
+
+A good routine for eighths on standards: Rhythm *Custom* with only **Eighth**
+on (rests 0% for continuous lines, 20–35% for broken ones), pick a Feel, 8 or
+16 bars, and watch *Spread on the &s* come down over the weeks before raising
+the tempo.
+
 **Show cursor** (on by default, next to Show count) highlights each note as
 it's played during Listen and Record. Turn it off to keep your place yourself,
 as in a real reading; the score still scrolls line by line.
@@ -159,4 +184,5 @@ sign rather than replaying everything before the coda.
 Script and style URLs in `index.html` carry a `?v=` stamp so browsers don't run
 stale code; bump it when you change those files.
 - `js/analysis.js` — spectral-flux onsets, YIN pitch, take grading.
+- `js/progress.js` — the saved progress log, its chart and table.
 - `js/app.js` — UI, settings, transport and report.

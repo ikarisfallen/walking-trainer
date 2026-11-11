@@ -346,5 +346,25 @@
     return units;
   }
 
-  RP.rhythm = { NOTE_NAMES, METERS, LEVELS, generate, generateFromSong, soundUnits };
+  // Swing: the "&" of each beat lands at fraction `swing` of the beat instead
+  // of halfway (0.5 = straight, 2/3 = triplet swing). Positions in between are
+  // stretched or squeezed linearly, so 16ths follow along. Compound meters
+  // (6/8) and triplets aren't swung.
+  function swingUnits(u, meter, swing) {
+    if (!swing || swing === 0.5 || meter.compound) return u;
+    const beat = meter.beat, h = beat / 2;
+    const b = Math.floor(u / beat + 1e-9);
+    const p = u - b * beat;
+    const q = p <= h ? (p * swing * beat) / h : swing * beat + ((p - h) * (1 - swing) * beat) / h;
+    return b * beat + q;
+  }
+  function unswingUnits(v, meter, swing) {
+    if (!swing || swing === 0.5 || meter.compound) return v;
+    const beat = meter.beat, h = beat / 2, mid = swing * beat;
+    const b = Math.floor(v / beat + 1e-9);
+    const q = v - b * beat;
+    return b * beat + (q <= mid ? (q * h) / mid : h + ((q - mid) * h) / ((1 - swing) * beat));
+  }
+
+  RP.rhythm = { NOTE_NAMES, METERS, LEVELS, generate, generateFromSong, soundUnits, swingUnits, unswingUnits };
 })(window.RP = window.RP || {});
