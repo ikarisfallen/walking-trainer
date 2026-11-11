@@ -1,4 +1,5 @@
-// Turning a take into a report: onset detection (spectral flux), YIN pitch on
+// Turning a take into a report: onset detection (spectral flux, backtracked to
+// where each note's level starts rising), YIN pitch on
 // each onset, and matching played onsets against the expected notes.
 (function (RP) {
   'use strict';
@@ -105,14 +106,65 @@
       for (let k = f; k <= Math.min(nFrames - 1, f + 6); k++) peak = Math.max(peak, rms[k]);
       if (peak < before * 1.2) continue;
       if (f - last < minGap) {
-        // keep the stronger of two onsets that are too close together
-        if (out.length && v > out[out.length - 1].strength) { out[out.length - 1] = { frame: f, strength: v }; last = f; }
+        // Two detections this close are one note: often the finger or bow
+        // noise, then the string blooming. The note starts at the first one,
+        // so keep that; it just takes on the stronger detection's strength.
+        if (out.length) out[out.length - 1].strength = Math.max(out[out.length - 1].strength, v);
         continue;
       }
       out.push({ frame: f, strength: v });
       last = f;
     }
-    return out.map((o) => (o.frame * H + N / 2) / sr);
+    return backtrack(x, sr, out.map((o) => (o.frame * H + N / 2) / sr));
+  }
+
+  // The flux peak is where a note's sound is surging most, which on a pluck
+  // comes after the attack you hear, by an amount that changes with the string
+  // and how hard you pluck. Move each onset back to where the level began to
+  // rise: where it last crossed a tenth of the way from the quiet before the
+  // note up to the note's peak. The level is the loudest sample in the last
+  // 20 ms, read every 1 ms: holding the peak that long keeps the waveform of a
+  // low string (a 15 ms cycle) from making the level wobble.
+  function backtrack(x, sr, onsets) {
+    const h = Math.max(1, Math.round(sr * 0.001)), hold = 20;
+    const n = Math.floor(x.length / h);
+    const blk = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      let m = 0;
+      for (let i = k * h, end = i + h; i < end; i++) { const v = Math.abs(x[i]); if (v > m) m = v; }
+      blk[k] = m;
+    }
+    const env = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      let m = 0;
+      for (let j = Math.max(0, k - hold + 1); j <= k; j++) if (blk[j] > m) m = blk[j];
+      env[k] = m;
+    }
+    const at = (k) => (k + 0.5) * h / sr;
+    const idx = (t) => Math.floor((t * sr) / h);
+    let floor = 0; // nothing before the previous note's start
+    return onsets.map((t) => {
+      const c = idx(t);
+      const lo = Math.max(floor, c - 50, 0);   // look back at most ~50 ms
+      const hi = Math.min(n - 1, c + 30);      // the peak is within ~30 ms after
+      if (hi <= lo) return t;
+      let pk = lo;
+      for (let k = lo; k <= hi; k++) if (env[k] > env[pk]) pk = k;
+      let q = lo;
+      for (let k = lo; k <= pk; k++) if (env[k] < env[q]) q = k;
+      // Over a louder note still ringing, the new one is only a small bump and
+      // its start can't be told from the ringing's own ups and downs: keep the
+      // detection as it is.
+      if (env[pk] < 2 * env[q]) { floor = c; return t; }
+      const thr = env[q] + 0.1 * (env[pk] - env[q]);
+      // Walk back from the peak, so a note still ringing underneath can't
+      // pull the start earlier.
+      let k = pk;
+      while (k > q && env[k - 1] >= thr) k--;
+      floor = k + 20; // the next note can't start in this one's first ~20 ms
+      // Never move later than the detection itself.
+      return Math.min(t, at(k));
+    });
   }
 
   // When each note stops sounding. A plucked or struck note fades on its own

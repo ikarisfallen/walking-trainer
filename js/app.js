@@ -9,7 +9,7 @@
   const MARK = { hit: '#16a34a', early: '#2563eb', late: '#ea580c', miss: '#dc2626', length: '#9333ea' };
   const DURS = [['w', 'Whole'], ['h', 'Half'], ['q', 'Quarter'], ['8', 'Eighth'], ['16', '16th']];
   const HINTS = {
-    mic: 'Choose your mic or a USB device above; a direct USB input can’t pick up the metronome. With a mic, use headphones so the click doesn’t bleed in. Calibrate once per input. Pitch check works for single notes (bass, cello, voice…), not strummed chords.',
+    mic: 'Choose your mic or a USB device above; a direct USB input can’t pick up the metronome. With a mic, use headphones so the click doesn’t bleed in. Calibrate once per input: with a mic, Speaker test measures the hardware delay alone, so your own early or late habit still shows. Pitch check works for single notes (bass, cello, voice…), not strummed chords.',
     midi: 'Uses any connected MIDI keyboard or controller. The note you play is checked against the root.',
     keys: 'Tap any key — or the pad under the music — on each note. Root pitch isn’t checked.',
   };
@@ -177,7 +177,8 @@
     $('btn-listen').onclick = listen;
     $('btn-record').onclick = record;
     $('btn-stop').onclick = stop;
-    $('btn-calibrate').onclick = calibrate;
+    $('btn-calibrate').onclick = () => calibrate(false);
+    $('btn-loopback').onclick = () => calibrate(true);
     $('btn-replay').onclick = replay;
     $('tap-pad').addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
@@ -256,6 +257,7 @@
     $('sens').value = settings.sensitivity;
     $('sens-out').textContent = Math.round(settings.sensitivity * 100) + '%';
     $('sens-field').classList.toggle('hidden', settings.input !== 'mic');
+    $('btn-loopback').classList.toggle('hidden', settings.input !== 'mic');
     $('mic-device-field').classList.toggle('hidden', settings.input !== 'mic');
     syncInputList();
     $('latency').value = settings.latency[settings.input];
@@ -724,8 +726,12 @@
     }, pattern);
   }
 
-  async function calibrate() {
+  // loopback: the mic records the metronome from the speakers, with nobody
+  // playing, so the delay measured is the hardware's alone. Play-along
+  // calibration also cancels any habit of playing early or late.
+  async function calibrate(loopback) {
     stop();
+    if (loopback && settings.input !== 'mic') return;
     try {
       await prepareInput();
     } catch (err) {
@@ -736,11 +742,40 @@
       index: i, measure: i >> 2, pos: (i % 4) * 4, start: i * 4, units: 4, vf: 'q', rest: false, root: null,
     }));
     const calPat = { meter: METERS['4/4'], events, totalUnits: 32, measures: 2 };
-    setStatus('Calibrating: after 4 count-in clicks, play or tap exactly with the next 8 clicks.');
+    setStatus(loopback
+      ? 'Speaker test: take your headphones off, turn the speakers up so the mic hears the clicks, and stay quiet for 12 clicks.'
+      : 'Calibrating: after 4 count-in clicks, play or tap exactly with the next 8 clicks.');
     startRun('calibrate', { tempo: 90, countIn: 1, metronome: true, patternAudio: false, onStart: beginCapture }, calPat);
+    run.loopback = !!loopback;
+  }
+
+  // Each recorded click against when it was scheduled. Every click is heard,
+  // count-in included; it reaches the mic somewhat after it was scheduled.
+  function finishLoopback(r) {
+    const played = collectPlayed(r, false, false).map((p) => p.t);
+    const tm = r.timing, beat = tm.spu * r.pat.meter.beat;
+    const n = Math.round((tm.end - tm.t0) / beat);
+    const offs = [];
+    for (let i = 0; i < n; i++) {
+      const at = tm.t0 + i * beat;
+      const heard = played.filter((t) => t > at - 0.05 && t < at + 0.4);
+      if (heard.length) offs.push(heard[0] - at);
+    }
+    if (offs.length < n / 2) {
+      setStatus(`Only heard ${offs.length} of ${n} clicks. Turn the speakers up and keep the room quiet. A direct input such as a Mustang Micro can’t hear the speakers: use Calibrate and play along instead.`, true);
+      return;
+    }
+    offs.sort((a, b) => a - b);
+    const median = offs[offs.length >> 1];
+    const spread = (offs[Math.floor(offs.length * 0.75)] - offs[Math.floor(offs.length * 0.25)]) * 1000;
+    settings.latency[r.input] = Math.round(median * 1000);
+    save();
+    syncUI();
+    setStatus(`Speaker test: latency ${settings.latency[r.input]} ms (heard ${offs.length}/${n} clicks${spread > 5 ? `, but they varied by ${Math.round(spread)} ms; try again in a quieter room` : ''}). Use the same output when you practise: Bluetooth headphones add their own delay.`, spread > 5);
   }
 
   function finishCalibration(r) {
+    if (r.loopback) { finishLoopback(r); return; }
     const played = collectPlayed(r, false, false);
     const rep = RP.analysis.grade(expectedOf(r.pat, r.timing), played, {
       tolMs: 1000, beatSec: r.timing.spu * 4, checkPitch: false, endT: r.timing.end,

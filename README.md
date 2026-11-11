@@ -153,8 +153,26 @@ as in a real reading; the score still scrolls line by line.
 
 Audio hardware adds delay, so do **Calibrate** once per setup (per input type):
 play or tap along with 8 clicks and the median offset becomes the latency
-correction. If the report says you're consistently late or early but it felt
-right, recalibrate. The *On-time window* (default ±50 ms) sets what counts as on time.
+correction. Calibrate with the same sound you practise with: for pizzicato,
+pluck along, since a tap or a bowed note has a different attack. If the report
+says you're consistently late or early but it felt right, recalibrate.
+
+Play-along calibration takes your average offset as the latency, so it also
+cancels any habit of playing early or late. With a mic, **Speaker test**
+measures the hardware alone: take headphones off, turn the speakers up, and stay
+quiet while the mic records 12 clicks. The median delay from each click being
+scheduled to it being heard becomes the latency, and then your own tendency
+shows in the report. Practise on the same output afterwards (wired headphones
+are fine; Bluetooth adds its own delay). A direct input such as a Mustang Micro
+can't hear the speakers, so use play-along calibration with it.
+
+Each audio note is marked where its level starts to rise, not where its sound
+surges most. A plucked string blooms for a few to tens of milliseconds after
+the attack you hear, by an amount that changes with the string and how hard
+you pluck, so marking the bloom made pizz notes look late and scattered.
+A finger click and the bloom that follows it count as one note, starting at the
+click. Over a louder note still ringing, a new note's start can't be told from
+the ringing, so it is marked where its sound surges. The *On-time window* (default ±50 ms) sets what counts as on time.
 
 ## Songs
 
@@ -183,6 +201,6 @@ sign rather than replaying everything before the coda.
 
 Script and style URLs in `index.html` carry a `?v=` stamp so browsers don't run
 stale code; bump it when you change those files.
-- `js/analysis.js` — spectral-flux onsets, YIN pitch, take grading.
+- `js/analysis.js` — spectral-flux onsets (backtracked to the start of each attack), YIN pitch, take grading.
 - `js/progress.js` — the saved progress log, its chart and table.
 - `js/app.js` — UI, settings, transport and report.
