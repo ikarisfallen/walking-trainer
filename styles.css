@@ -56,9 +56,12 @@ body {
   position: sticky; top: 0; z-index: 10;
 }
 .app-header h1 { font-size: 1.2rem; margin: 0; margin-right: auto; }
-.transport { display: flex; gap: 8px; flex-wrap: wrap; }
+.transport { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rec-opts { display: flex; flex-direction: column; gap: 2px; }
 .tempo-box { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .tempo-box input[type=number] { width: 64px; }
+.tempo-box input[type=number]:disabled { opacity: .45; }
+.tempo-seg button { flex: 0 0 auto; padding: 6px 10px; }
 .tempo-box input[type=range] { width: 140px; }
 .click-eighths { display: flex; align-items: center; gap: 4px; font-weight: 500; font-size: .85rem; }
 .tempo-box output { min-width: 3.2em; font-weight: 500; font-size: .85rem; color: var(--muted); }
@@ -83,12 +86,41 @@ input[type=range] { accent-color: var(--accent); width: 100%; }
 input[type=checkbox] { accent-color: var(--accent); }
 
 .layout {
-  display: grid; grid-template-columns: 320px 1fr; gap: 20px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 20px;
   padding: 20px clamp(16px, 3vw, 32px); align-items: start;
 }
+/* Wide: the settings are a drawer on the left, beside the score and progress. */
+.settings { grid-row: 1 / span 2; width: 320px; }
+.settings:not(.open) { width: 40px; }
+.settings:not(.open) .settings-body { display: none; }
+.progress-wrap { grid-column: 2; min-width: 0; }
+.drawer-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 12px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 8px 12px;
+  font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer;
+}
+.drawer-toggle:hover { border-color: var(--accent); }
+.dt-label { flex: 1; text-align: left; }
+.dt-caret::before { content: '‹'; font-size: 1.1rem; color: var(--muted); }
+.settings:not(.open) { align-self: stretch; }
+/* Closed: a strip as tall as the window below the header, staying in view. */
+.settings:not(.open) .drawer-toggle {
+  flex-direction: column; padding: 14px 0; gap: 12px; margin: 0;
+  position: sticky; top: calc(var(--header-h, 100px) + 20px);
+  height: calc(100vh - var(--header-h, 100px) - 40px);
+}
+.settings:not(.open) .dt-label { writing-mode: vertical-rl; text-align: left; white-space: nowrap; }
+.settings:not(.open) .dt-caret::before { content: '›'; }
+/* Narrow: score, then the settings folded up, then progress. */
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  .settings { order: 2; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .settings, .settings:not(.open) { grid-row: auto; width: auto; order: 3; align-self: auto; }
+  .progress-wrap { grid-column: 1; order: 2; margin-bottom: 16px; }
+  .settings:not(.open) .drawer-toggle { flex-direction: row; padding: 8px 12px; position: static; height: auto; margin-bottom: 12px; }
+  .settings:not(.open) .dt-label { writing-mode: horizontal-tb; text-align: left; }
+  .dt-caret::before, .settings:not(.open) .dt-caret::before { content: '▾'; font-size: .9rem; }
+  .settings.open .dt-caret::before { content: '▴'; }
 }
 
 .card {

@@ -19,6 +19,11 @@ and some browsers only allow the microphone / MIDI on `localhost` or https.
 
 ## Using it
 
+The **Pattern & recording** settings fold away. In a wide window they're a
+drawer on the left, closed to a thin strip until you open it; in a narrow one
+they fold out at the bottom, under Progress. Each remembers whether you left
+it open. The Progress card always sits below the score.
+
 1. **Practice on → Standards** (default; the switch and song picker sit above the score) — pick one of the 152 iReal Pro charts
    from `song-practice/songs/Songs.html` (or **Random song**). The sheet shows the
    whole form: repeats, 1st/2nd endings, D.C./D.S. al Fine/Coda and intros are
@@ -58,7 +63,11 @@ and some browsers only allow the microphone / MIDI on `localhost` or https.
    white box (the controls stay where they are), and only when it's too tall
    to fit: then, during Listen and Record, it keeps the line you're on at the
    top so the lines after it are in view.
-5. **Record** (R) — count-in, then play along. Input can be:
+5. **Record** (R) — count-in, then play along. With **Random song** ticked
+   (next to Record), each Record first picks a random song and writes a new
+   rhythm on it; with **New rhythm** ticked, it writes a new rhythm on the same
+   song (or a new random pattern). So you can keep pressing Record for fresh
+   sight-reading. Input can be:
    - **Audio** — pick a mic or USB device (such as a Mustang Micro) under *Audio
      input*, then Calibrate; each input keeps its own latency. Onset detection finds your notes; with *Check root pitch*
      on, each note's pitch class is compared with the current root (works for

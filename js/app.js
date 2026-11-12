@@ -7,6 +7,7 @@
   const STORE = 'rhythm-practice:v2';
   const SONGS = window.RP_SONGS || [];
   const MARK = { hit: '#16a34a', early: '#2563eb', late: '#ea580c', miss: '#dc2626', length: '#9333ea' };
+  const TEMPOS = [60, 80, 100, 120];
   const DURS = [['w', 'Whole'], ['h', 'Half'], ['q', 'Quarter'], ['8', 'Eighth'], ['16', '16th']];
   const HINTS = {
     mic: 'Choose your mic or a USB device above; a direct USB input can’t pick up the metronome. With a mic, use headphones so the click doesn’t bleed in. Calibrate once per input: with a mic, Speaker test measures the hardware delay alone, so your own early or late habit still shows. Pitch check works for single notes (bass, cello, voice…), not strummed chords.',
@@ -17,9 +18,9 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    level: 2, meter: '4/4', measures: 4, songBars: 0, tempo: 80, roots: [0], maxRoots: 2,
+    level: 2, meter: '4/4', measures: 4, songBars: 0, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickEighths: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickEighths: false, recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -123,14 +124,35 @@
     };
     $('max-roots').onchange = () => { settings.maxRoots = +$('max-roots').value; changed(true); };
 
-    const setTempo = (v) => { settings.tempo = Math.max(30, Math.min(240, Math.round(+v || 80))); changed(false); };
-    $('tempo').onchange = () => setTempo($('tempo').value);
-    $('tempo-range').oninput = () => setTempo($('tempo-range').value);
+    // Tempo: a few presets, or Custom, which unlocks the number box.
+    $('tempo-seg').querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        if (b.dataset.v === 'custom') {
+          settings.tempoCustom = true;
+          if (settings.customTempo) settings.tempo = settings.customTempo;
+          changed(false);
+          $('tempo').focus();
+          $('tempo').select();
+        } else {
+          settings.tempoCustom = false;
+          settings.tempo = +b.dataset.v;
+          changed(false);
+        }
+      };
+    });
+    $('tempo').onchange = () => {
+      settings.tempo = Math.max(30, Math.min(240, Math.round(+$('tempo').value || settings.tempo)));
+      settings.customTempo = settings.tempo;
+      settings.tempoCustom = true;
+      changed(false);
+    };
     $('view').onchange = () => { settings.view = $('view').value; settings.viewPicked = true; changed(false); draw(); };
     $('count-dots').onchange = () => { settings.countDots = $('count-dots').checked; changed(false); draw(); };
     $('show-cursor').onchange = () => { settings.showCursor = $('show-cursor').checked; changed(false); if (!settings.showCursor) $('cursor').classList.add('hidden'); };
     $('click-vol').oninput = () => { settings.clickVol = +$('click-vol').value; changed(false); };
     $('click-eighths').onchange = () => { settings.clickEighths = $('click-eighths').checked; changed(false); };
+    $('rec-new-song').onchange = () => { settings.recNewSong = $('rec-new-song').checked; changed(false); };
+    $('rec-new-rhythm').onchange = () => { settings.recNewRhythm = $('rec-new-rhythm').checked; changed(false); };
     $('swing').onchange = () => { settings.swing = +$('swing').value; changed(false); drawProgress(); };
     $('progress-filter').onchange = () => { settings.progressFilter = $('progress-filter').value; changed(false); drawProgress(); };
     $('progress-metric').onchange = () => { settings.progressMetric = $('progress-metric').value; changed(false); drawProgress(); };
@@ -229,13 +251,19 @@
       .map((v) => `<option value="${v}">${v === 'all' ? 'Whole form' : v}</option>`).join('');
     $('measures').value = songMode ? String(settings.songBars || 'all') : String(settings.measures);
     $('max-roots').value = String(settings.maxRoots);
-    $('tempo').value = settings.tempo;
-    $('tempo-range').value = settings.tempo;
+    const custom = settings.tempoCustom || !TEMPOS.includes(settings.tempo);
+    $('tempo-seg').querySelectorAll('button').forEach((b) =>
+      b.classList.toggle('active', custom ? b.dataset.v === 'custom' : +b.dataset.v === settings.tempo));
+    $('tempo').disabled = !custom;
+    $('tempo').value = custom ? settings.tempo : settings.customTempo || settings.tempo;
     $('count-dots').checked = settings.countDots;
     $('show-cursor').checked = settings.showCursor;
     $('view').value = settings.view;
     $('click-vol').value = settings.clickVol;
     $('click-eighths').checked = settings.clickEighths;
+    $('rec-new-song').checked = settings.recNewSong;
+    $('rec-new-rhythm').checked = settings.recNewRhythm;
+    $('rec-new-song-label').classList.toggle('hidden', !songMode);
     $('swing').value = String(settings.swing);
     $('progress-filter').value = settings.progressFilter;
     $('progress-metric').value = settings.progressMetric;
@@ -361,6 +389,7 @@
   function fitScore() {
     const wrap = $('paper-wrap');
     const header = document.querySelector('.app-header').offsetHeight;
+    document.documentElement.style.setProperty('--header-h', header + 'px'); // for the settings strip
     const top = wrap.getBoundingClientRect().top + window.scrollY;
     const pad = $('tap-pad').classList.contains('hidden') ? 0 : $('tap-pad').offsetHeight + 12;
     wrap.style.maxHeight = Math.max(260, window.innerHeight - top - pad - 20) + 'px';
@@ -714,6 +743,18 @@
   }
 
   async function record() {
+    // Record can start something new: a random song (with a new rhythm), or a
+    // new rhythm on the same song, so you can keep pressing Record.
+    const songMode = settings.source === 'song' && SONGS.length > 1;
+    if (settings.recNewSong && songMode) {
+      const others = SONGS.filter((x) => x.title !== settings.song);
+      settings.song = others[Math.floor(Math.random() * others.length)].title;
+      save();
+      syncUI();
+      newPattern();
+    } else if (settings.recNewRhythm || (settings.recNewSong && !songMode)) {
+      newPattern();
+    }
     if (!pattern) return;
     stop();
     try {
@@ -1103,6 +1144,25 @@
   });
 
   document.addEventListener('keyup', (ev) => release(ev.timeStamp, ev.code));
+
+  // Settings: a drawer on the left when the window is wide, a fold-out under
+  // the score when it's narrow. Each remembers whether you left it open.
+  const wideMQ = window.matchMedia('(min-width: 901px)');
+  function syncDrawer() {
+    const open = wideMQ.matches ? settings.drawerOpen : settings.panelOpen;
+    $('settings').classList.toggle('open', !!open);
+    $('drawer-toggle').setAttribute('aria-expanded', String(!!open));
+    $('drawer-toggle').title = open ? 'Hide the pattern and recording settings' : 'Show the pattern and recording settings';
+  }
+  $('drawer-toggle').onclick = () => {
+    if (wideMQ.matches) settings.drawerOpen = !settings.drawerOpen;
+    else settings.panelOpen = !settings.panelOpen;
+    save();
+    syncDrawer();
+    if (wideMQ.matches) { draw(); drawProgress(); } // the score's width changed
+  };
+  wideMQ.addEventListener('change', syncDrawer);
+  syncDrawer();
 
   let resizeTimer = 0;
   window.addEventListener('resize', () => {

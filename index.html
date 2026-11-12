@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rhythm Practice</title>
-  <link rel="stylesheet" href="styles.css?v=1794488676">
+  <link rel="stylesheet" href="styles.css?v=1794490320">
 </head>
 <body>
   <header class="app-header">
@@ -13,6 +13,10 @@
       <button id="btn-new" class="btn" title="New pattern (N)">⟳ New</button>
       <button id="btn-listen" class="btn" title="Listen (L)">▶ Listen</button>
       <button id="btn-record" class="btn btn-rec" title="Record a take (R)">● Record</button>
+      <div class="rec-opts">
+        <label class="click-eighths" id="rec-new-song-label" title="Each Record picks a random song and writes a new rhythm on it"><input type="checkbox" id="rec-new-song"> Random song</label>
+        <label class="click-eighths" title="Each Record writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
+      </div>
       <button id="btn-stop" class="btn" title="Stop (Esc)" disabled>■ Stop</button>
     </div>
     <div class="beat-light" id="beat-light" title="Beat light: flashes on every beat (brighter on beat 1), metronome on or off">
@@ -20,8 +24,14 @@
     </div>
     <div class="tempo-box">
       <label for="tempo">♩ =</label>
-      <input id="tempo" type="number" min="30" max="240" step="1">
-      <input id="tempo-range" type="range" min="30" max="240" step="1" aria-label="Tempo">
+      <div class="seg tempo-seg" id="tempo-seg" aria-label="Tempo">
+        <button data-v="60">60</button>
+        <button data-v="80">80</button>
+        <button data-v="100">100</button>
+        <button data-v="120">120</button>
+        <button data-v="custom">Custom</button>
+      </div>
+      <input id="tempo" type="number" min="30" max="240" step="1" aria-label="Custom tempo" disabled>
     </div>
     <div class="tempo-box" title="Metronome volume: 100% is the normal level">
       <label for="click-vol">Click</label>
@@ -41,7 +51,11 @@
   </header>
 
   <div class="layout">
-    <aside class="settings">
+    <aside class="settings" id="settings">
+      <button class="drawer-toggle" id="drawer-toggle" aria-expanded="false" aria-controls="settings-body">
+        <span class="dt-icon" aria-hidden="true">⚙</span><span class="dt-label">Pattern &amp; recording</span><span class="dt-caret" aria-hidden="true"></span>
+      </button>
+      <div class="settings-body" id="settings-body">
       <section class="card">
         <h2>Pattern</h2>
         <div class="field">
@@ -138,6 +152,7 @@
         </div>
         <p class="hint" id="input-hint"></p>
       </section>
+      </div>
     </aside>
 
     <main>
@@ -197,6 +212,10 @@
       </div>
       <button id="tap-pad" class="tap-pad hidden">Tap here (or press any key)</button>
 
+
+    </main>
+
+    <div class="progress-wrap">
       <section class="card progress" id="progress">
         <div class="progress-head">
           <h2>Progress</h2>
@@ -222,18 +241,17 @@
           <button class="link" id="progress-clear">Clear log</button>
         </div>
       </section>
-
-    </main>
+    </div>
   </div>
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1794488676"></script>
-  <script src="js/rhythm.js?v=1794488676"></script>
-  <script src="js/notation.js?v=1794488676"></script>
-  <script src="js/audio.js?v=1794488676"></script>
-  <script src="js/analysis.js?v=1794488676"></script>
-  <script src="js/progress.js?v=1794488676"></script>
-  <script src="js/app.js?v=1794488676"></script>
+  <script src="songs.js?v=1794490320"></script>
+  <script src="js/rhythm.js?v=1794490320"></script>
+  <script src="js/notation.js?v=1794490320"></script>
+  <script src="js/audio.js?v=1794490320"></script>
+  <script src="js/analysis.js?v=1794490320"></script>
+  <script src="js/progress.js?v=1794490320"></script>
+  <script src="js/app.js?v=1794490320"></script>
 </body>
 </html>
