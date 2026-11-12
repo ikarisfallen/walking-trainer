@@ -93,6 +93,10 @@ and some browsers only allow the microphone / MIDI on `localhost` or https.
    and root accuracy, tips, scores of earlier takes, and **Play back take**,
    which plays your recording with no metronome or count-in, with the chords and
    rhythm on top (the **Chords** slider sets how loud they are over your take).
+   After a mic take, **Hear what it heard** plays the click, your recording
+   quietly, and a piano note two octaves above each note the app detected, for
+   as long as it heard it ring: a pluck with no piano note on it was missed, and
+   a piano note with no pluck under it is an extra.
 
 The **beat light** in the header flashes on every beat (red on beat 1) during
 the count-in and the whole take, whether or not the metronome is audible —
@@ -179,7 +183,9 @@ the attack you hear, by an amount that changes with the string and how hard
 you pluck, so marking the bloom made pizz notes look late and scattered.
 A finger click and the bloom that follows it count as one note, starting at the
 click. Over a louder note still ringing, a new note's start can't be told from
-the ringing, so it is marked where its sound surges. The *On-time window* (default ±50 ms) sets what counts as on time.
+the ringing, so it is marked where its sound surges. Plucking a string that is still ringing
+first stops it with the finger, so the level dips and comes back about as loud
+as before; a climb of at least 6 dB out of such a dip counts as a new note. The *On-time window* (default ±50 ms) sets what counts as on time.
 
 ### Checking the timing against the click
 

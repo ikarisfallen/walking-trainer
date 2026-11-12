@@ -99,12 +99,17 @@
       const after = Math.max(rms[f], rms[Math.min(nFrames - 1, f + 2)]);
       if (after < gate) continue;
       // A new note raises the level; spectral wobble inside a held or decaying
-      // note doesn't (and would otherwise cut that note short).
+      // note doesn't (and would otherwise cut that note short). Plucking a
+      // string that is still ringing first stops it with the finger: the level
+      // dips, then comes back about as loud as before. Climbing back out of
+      // such a dip by at least 6 dB counts as a new note too.
       let before = 0;
       for (let k = Math.max(0, f - 8); k <= Math.max(0, f - 3); k++) before = Math.max(before, rms[k]);
+      let dip = Infinity;
+      for (let k = Math.max(0, f - 12); k <= f - 1; k++) dip = Math.min(dip, rms[k]);
       let peak = 0;
       for (let k = f; k <= Math.min(nFrames - 1, f + 6); k++) peak = Math.max(peak, rms[k]);
-      if (peak < before * 1.2) continue;
+      if (peak < before * 1.2 && !(dip < before * 0.6 && peak >= dip * 2)) continue;
       if (f - last < minGap) {
         // Two detections this close are one note: often the finger or bow
         // noise, then the string blooming. The note starts at the first one,

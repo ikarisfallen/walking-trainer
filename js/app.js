@@ -179,7 +179,8 @@
     $('btn-stop').onclick = stop;
     $('btn-calibrate').onclick = () => calibrate(false);
     $('btn-loopback').onclick = () => calibrate(true);
-    $('btn-replay').onclick = replay;
+    $('btn-replay').onclick = () => replay(false);
+    $('btn-heard').onclick = () => replay(true);
     $('btn-save-audio').onclick = saveAudio;
     $('btn-latency-take').onclick = latencyFromTake;
     $('tap-pad').addEventListener('pointerdown', (ev) => {
@@ -798,24 +799,43 @@
     setStatus(`Calibrated: latency ${settings.latency[r.input]} ms (${offs.length}/8 notes heard).`);
   }
 
-  async function replay() {
+  // heard: instead of the chords and rhythm, play the metronome, your
+  // recording quietly, and a piano note (two octaves up) for every note the
+  // app detected, as long as it heard it ring. A pluck with no piano note on it
+  // was missed; a piano note with no pluck under it is an extra.
+  async function replay(heard) {
     if (!lastTake) return;
     stop();
     RP.audio.getCtx();
     if (!await pianoWait()) return;
     const take = lastTake;
     const pat = pattern;
-    // No metronome or count-in: your take with the chords and rhythm over it.
+    // No count-in: your take with the chords and rhythm over it.
     startRun('review', {
-      tempo: take.timing.tempo, swing: take.timing.swing, countIn: 0, metronome: false, patternAudio: true, backing: true,
+      tempo: take.timing.tempo, swing: take.timing.swing, countIn: 0,
+      metronome: !!heard, patternAudio: !heard, backing: !heard,
       onStart: (r) => {
         const c = RP.audio.getCtx();
         const shift = r.timing.start - take.timing.start;
         if (take.input === 'mic' && take.capture) {
-          const L = (settings.latency.mic || 0) / 1000 + (c.outputLatency || 0);
+          // The latency this take was graded with, so the recording lines up with its notes.
+          const L = (take.latencyUsed !== undefined ? take.latencyUsed : settings.latency.mic || 0) / 1000 + (c.outputLatency || 0);
           const when = take.capture.t0 + shift - L;
           const now = c.currentTime + 0.02;
-          RP.audio.playBuffer(r.audio.out, take.capture.samples, take.capture.sr, Math.max(now, when), Math.max(0, now - when));
+          let out = r.audio.out;
+          if (heard) {
+            out = c.createGain();
+            out.gain.value = 0.35;
+            out.connect(r.audio.out);
+          }
+          RP.audio.playBuffer(out, take.capture.samples, take.capture.sr, Math.max(now, when), Math.max(0, now - when));
+          if (heard) {
+            for (const p of take.played) {
+              const at = p.t + shift;
+              const dur = Math.max(0.06, Math.min(4, p.end - p.t));
+              if (at > c.currentTime) RP.audio.tone(r.audio.out, p.midi ? Math.round(p.midi) + 24 : 72, at, dur, 0.3);
+            }
+          }
         } else {
           for (const p of take.played) {
             const when = p.t + shift;
@@ -825,7 +845,9 @@
         }
       },
     }, pat);
-    if (!pianoProblem) setStatus('Playing back your take…');
+    if (!pianoProblem) setStatus(heard
+      ? 'Playing what the app heard: a piano note on every note it detected, over your recording and the click. A pluck without a piano note was missed.'
+      : 'Playing back your take…');
   }
 
   // The last mic take as a WAV file, for checking the timing by ear or in an
@@ -900,6 +922,7 @@
     Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
     lastTake = rep;
     $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
+    $('btn-heard').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
     rep.latencyUsed = settings.latency[r.input] || 0;
     $('btn-latency-take').disabled = false;
     takes.push(rep.score);
