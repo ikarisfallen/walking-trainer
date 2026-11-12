@@ -259,7 +259,29 @@
     src.start(when, offset || 0);
   }
 
+  // Mono 16-bit WAV; `comment` goes in a LIST/INFO ICMT chunk.
+  function wav(samples, sr, comment) {
+    const text = new TextEncoder().encode(comment || '');
+    const cLen = text.length + 1 + ((text.length + 1) % 2); // NUL-terminated, even length
+    const listLen = 4 + 8 + cLen;
+    const dataLen = samples.length * 2;
+    const buf = new ArrayBuffer(44 + 8 + listLen + dataLen);
+    const v = new DataView(buf);
+    let o = 0;
+    const str = (s) => { for (let i = 0; i < s.length; i++) v.setUint8(o++, s.charCodeAt(i)); };
+    const u32 = (x) => { v.setUint32(o, x, true); o += 4; };
+    const u16 = (x) => { v.setUint16(o, x, true); o += 2; };
+    str('RIFF'); u32(buf.byteLength - 8); str('WAVE');
+    str('fmt '); u32(16); u16(1); u16(1); u32(sr); u32(sr * 2); u16(2); u16(16);
+    str('LIST'); u32(listLen); str('INFO'); str('ICMT'); u32(cLen);
+    new Uint8Array(buf, o, text.length).set(text); o += cLen;
+    str('data'); u32(dataLen);
+    for (let i = 0; i < samples.length; i++) { const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, s < 0 ? s * 32768 : s * 32767, true); o += 2; }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
   RP.audio = {
+    wav,
     getCtx, pianoReady, pianoLoaded, startRun, click, setClickVolume, setBackingVolume, tone, perfToCtx,
     openMic, listInputs, startCapture, stopCapture, micLevel,
     openMidi, midiInputCount, onMidi, playBuffer,

@@ -174,6 +174,27 @@ A finger click and the bloom that follows it count as one note, starting at the
 click. Over a louder note still ringing, a new note's start can't be told from
 the ringing, so it is marked where its sound surges. The *On-time window* (default ±50 ms) sets what counts as on time.
 
+### Checking the timing against the click
+
+After a mic take, **Save audio** downloads the recording as a WAV file. Its
+comment holds the take's timing as JSON (when each click and note was
+scheduled, and where the app heard each note), in seconds from the start of
+the recording.
+
+To check whether a report reflects your playing or the note detector, record
+with the speakers on so the click is in the recording too, then run:
+
+    node tools/analyze-take.js take-20261112-201500.wav
+
+It finds each click as the mic heard it and the start of each of your notes
+(below 300 Hz, so the click doesn't count), and prints for every note:
+your attack against the click (every hardware delay cancels, since both went
+through the same mic), the detector's mark against your attack, and a
+summary. The app's detector is run with the clicks subtracted (the median of
+all the recorded clicks is the click alone), and any mark still sitting on a
+click is left out. The summary also says when the latency setting doesn't match
+the setup. Use a low note, played on the beats, with the earphones out.
+
 ## Songs
 
 `songs.js` is generated — rebuild it after adding songs to the iReal playlist:
@@ -203,4 +224,5 @@ Script and style URLs in `index.html` carry a `?v=` stamp so browsers don't run
 stale code; bump it when you change those files.
 - `js/analysis.js` — spectral-flux onsets (backtracked to the start of each attack), YIN pitch, take grading.
 - `js/progress.js` — the saved progress log, its chart and table.
+- `tools/analyze-take.js` — checks a saved take's notes against the click in the same recording.
 - `js/app.js` — UI, settings, transport and report.

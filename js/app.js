@@ -180,6 +180,7 @@
     $('btn-calibrate').onclick = () => calibrate(false);
     $('btn-loopback').onclick = () => calibrate(true);
     $('btn-replay').onclick = replay;
+    $('btn-save-audio').onclick = saveAudio;
     $('tap-pad').addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       $('tap-pad').setPointerCapture(ev.pointerId);
@@ -385,9 +386,12 @@
     };
     // opts.eighths: also click every "&" (quieter), not just the beats. 6/8 already clicks eighths.
     const step = opts.eighths && !m.compound ? 2 : m.click;
+    const clicks = [];
     for (let u = 0; t0 + sw(u) * spu < clicksUntil - 1e-6; u += step) {
       const inBar = u % m.units;
-      RP.audio.click(audio.out, t0 + sw(u) * spu, inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0);
+      const level = inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0;
+      RP.audio.click(audio.out, t0 + sw(u) * spu, level);
+      clicks.push({ t: t0 + sw(u) * spu, level });
     }
     if (opts.patternAudio || opts.chordsAudio) {
       const piano = opts.backing && audio.backing ? audio.backing : audio.out;
@@ -409,7 +413,7 @@
       }
     }
     const unitAt = (t) => RP.rhythm.unswingUnits((t - start) / spu, m, swing); // time → written position
-    return { t0, start, end, spu, tempo, swing, countIn: opts.countIn, noteAt, noteEnd, unitAt };
+    return { t0, start, end, spu, tempo, swing, countIn: opts.countIn, noteAt, noteEnd, unitAt, clicks };
   }
 
   function startRun(mode, opts, pat) {
@@ -660,6 +664,7 @@
       const c = RP.audio.getCtx();
       const ons = RP.analysis.detectOnsets(cap.samples, cap.sr, settings.sensitivity);
       const ends = RP.analysis.noteEnds(cap.samples, cap.sr, ons);
+      r.rawOnsets = ons;
       const shift = cap.t0 - (c.outputLatency || 0);
       played = ons.map((t, i) => ({
         t: t + shift,
@@ -822,6 +827,35 @@
     if (!pianoProblem) setStatus('Playing back your take…');
   }
 
+  // The last mic take as a WAV file, for checking the timing by ear or in an
+  // audio editor. Its comment holds the timing as JSON, all in seconds from the
+  // start of the recording: when each click and note was scheduled, and where
+  // the app heard each note (before the latency correction).
+  function saveAudio() {
+    const take = lastTake;
+    if (!take || !take.capture) return;
+    const cap = take.capture, tm = take.timing;
+    const rel = (t) => Math.round((t - cap.t0) * 100000) / 100000;
+    const info = {
+      app: 'rhythm-practice', saved: new Date().toISOString(), sampleRate: cap.sr,
+      tempo: tm.tempo, swing: tm.swing, meter: `${take.pat.meter.num}/${take.pat.meter.den}`,
+      outputLatency: RP.audio.getCtx().outputLatency || 0, latencySettingMs: settings.latency.mic || 0,
+      sensitivity: settings.sensitivity,
+      clicks: tm.clicks.map((c) => ({ t: rel(c.t), level: c.level })),
+      notes: take.results.map((x) => ({ t: rel(expectedTime(take, x)), offMs: x.off === undefined ? null : Math.round(x.off * 1000) })),
+      detected: (take.rawOnsets || []).map((t) => Math.round(t * 100000) / 100000),
+    };
+    const blob = RP.audio.wav(cap.samples, cap.sr, JSON.stringify(info));
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    link.href = url;
+    link.download = `take-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.wav`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const expectedTime = (take, x) => take.timing.noteAt(take.pat.events[x.index]);
+
   /* ---------------- report ---------------- */
 
   function analyzeTake(r) {
@@ -837,8 +871,9 @@
       tolMs: settings.tolMs, beatSec: tm.spu * r.pat.meter.beat, checkPitch, endT: tm.end,
       checkLength: settings.checkLength, minHold: settings.minHold / 100,
     });
-    Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played }, feelStats(rep, r.pat, tm));
+    Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
     lastTake = rep;
+    $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
     takes.push(rep.score);
     logTake(rep, r.pat);
 
