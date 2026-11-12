@@ -181,6 +181,7 @@
     $('btn-loopback').onclick = () => calibrate(true);
     $('btn-replay').onclick = replay;
     $('btn-save-audio').onclick = saveAudio;
+    $('btn-latency-take').onclick = latencyFromTake;
     $('tap-pad').addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       $('tap-pad').setPointerCapture(ev.pointerId);
@@ -856,6 +857,31 @@
   }
   const expectedTime = (take, x) => take.timing.noteAt(take.pat.events[x.index]);
 
+  // Calibrate from a take you just played: if every note came out late (or
+  // early) by about the same amount, that amount is latency, not you. Like
+  // Calibrate, it also cancels any habit of playing ahead or behind.
+  function latencyFromTake() {
+    const take = lastTake;
+    if (!take) return;
+    const offs = take.results.filter((x) => x.off !== undefined).map((x) => x.off * 1000).sort((a, b) => a - b);
+    if (offs.length < 8) {
+      setStatus(`Only ${offs.length} notes were timed in this take; play a longer one first.`, true);
+      return;
+    }
+    const median = offs[offs.length >> 1];
+    const name = { mic: 'audio input', midi: 'MIDI', keys: 'keyboard taps' }[take.input];
+    $('btn-latency-take').disabled = true;
+    if (Math.abs(median) < 3) {
+      setStatus(`The latency already matches: this take's notes were ${Math.round(Math.abs(median))} ms off the beat in the middle.`);
+      return;
+    }
+    const was = take.latencyUsed;
+    settings.latency[take.input] = Math.round(was + median);
+    save();
+    syncUI();
+    setStatus(`Latency for ${name} set to ${settings.latency[take.input]} ms (was ${was}): this take's notes were ${Math.round(Math.abs(median))} ms ${median > 0 ? 'late' : 'early'} in the middle. Your next take uses it.`);
+  }
+
   /* ---------------- report ---------------- */
 
   function analyzeTake(r) {
@@ -874,6 +900,8 @@
     Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
     lastTake = rep;
     $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
+    rep.latencyUsed = settings.latency[r.input] || 0;
+    $('btn-latency-take').disabled = false;
     takes.push(rep.score);
     logTake(rep, r.pat);
 

@@ -166,6 +166,13 @@ shows in the report. Practise on the same output afterwards (wired headphones
 are fine; Bluetooth adds its own delay). A direct input such as a Mustang Micro
 can't hear the speakers, so use play-along calibration with it.
 
+**Set latency from this take** (under a take) does the same from a take you
+just played: if every note came out late or early by about the same amount,
+it adds that amount (the median of the take's notes) to the latency. The
+delay can drift between sessions, so this is a quick fix when the first take
+of the day comes out all late. Like Calibrate, it also cancels any habit of
+playing ahead or behind.
+
 Each audio note is marked where its level starts to rise, not where its sound
 surges most. A plucked string blooms for a few to tens of milliseconds after
 the attack you hear, by an amount that changes with the string and how hard
