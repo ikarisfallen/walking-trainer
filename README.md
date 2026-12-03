@@ -22,6 +22,9 @@ latency calibration, note detection and timing report.
   the staff still shows timing.
 - Under the timing stats: the drill score, the first few misses, and "The line" (roots on new chords, how each
   chord was reached, chord tones on strong beats, arpeggio and repeated bars, steps, range).
+- Timing is not judged unless you turn on *Judge timing as well as note choice* (Settings, Recording). With it off,
+  the timing score, early and late marks, note lengths, the lane under the staff and the progress chart are hidden;
+  timing is still used to work out which beat each note belongs to.
 - Pitch is written an octave above where the bass sounds, as bass parts are.
 - Tapping on the keyboard has no pitch, so drills need the microphone, a direct input or MIDI.
 

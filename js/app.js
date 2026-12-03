@@ -18,9 +18,9 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    drill: 'free', approach: 'either', level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
+    drill: 'free', approach: 'either', judgeTiming: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 50, clickVolSet: true, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -39,6 +39,9 @@
       if (s && !s.clickMode) s.clickMode = s.clickEighths ? 'eighths' : 'beats';
       if (s) delete s.clickEighths;
       if (s && (s.listenTone === '7' || s.listenTone === '9')) s.listenTone = 'root'; // options since removed
+      // The metronome's default dropped from 100% to 50%. Settings saved before that still hold the old default:
+      // move those down once, and leave alone any volume chosen by hand since.
+      if (s && !s.clickVolSet) { if (s.clickVol === 100 || s.clickVol === undefined) s.clickVol = 50; s.clickVolSet = true; }
       if (s) return Object.assign(clone(DEFAULTS), s, { latency: Object.assign({}, DEFAULTS.latency, s.latency) });
     } catch (e) { /* fall through to defaults */ }
     return clone(DEFAULTS);
@@ -232,6 +235,9 @@
     for (const type of ['pointerup', 'pointercancel']) {
       $('tap-pad').addEventListener(type, (ev) => release(ev.timeStamp, 'pointer'));
     }
+    $('judge-timing').onchange = () => { settings.judgeTiming = $('judge-timing').checked; changed(false); if (lastTake && review) { review.noLane = !settings.judgeTiming; draw(); showReport(lastTake); } };
+    // Controls and buttons that only matter when timing is judged.
+    [$('check-length').closest('label'), $('tol').closest('.field'), $('min-hold-field'), $('btn-latency-take'), $('takes')].forEach((el) => { if (el) el.classList.add('timing-only'); });
     $('check-length').onchange = () => { settings.checkLength = $('check-length').checked; changed(false); };
     $('min-hold').oninput = () => { settings.minHold = +$('min-hold').value; changed(false); };
   }
@@ -253,6 +259,8 @@
 
   function syncUI() {
     syncDrill();
+    $('judge-timing').checked = !!settings.judgeTiming;
+    document.body.classList.toggle('no-timing', !settings.judgeTiming);
     const songMode = settings.source === 'song' && SONGS.length > 0;
     $('sources').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === (songMode ? 'song' : 'random')));
     $('song-field').classList.toggle('hidden', !songMode);
@@ -1015,7 +1023,7 @@
     const tm = r.timing;
     const rep = RP.analysis.grade(expectedOf(r.pat, tm), played, {
       tolMs: settings.tolMs, beatSec: tm.spu * r.pat.meter.beat, checkPitch, endT: tm.end,
-      checkLength: settings.checkLength, minHold: settings.minHold / 100,
+      checkLength: settings.judgeTiming && settings.checkLength, minHold: settings.minHold / 100,
     });
     Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
     rep.walk = RP.walking.analyse(r.pat, rep.results, { drill: settings.drill, approach: settings.approach });
@@ -1028,7 +1036,7 @@
     logTake(rep, r.pat);
 
     const walkBeat = new Map(rep.walk.beats.map((b) => [b.index, b]));
-    review = { notes: {}, extras: [], pitch: {}, sharp: /^(G|D|A|E|B|F♯|F#|C♯|C#)(?![♭b])/.test(currentSong().key || '') };
+    review = { notes: {}, extras: [], noLane: !settings.judgeTiming, pitch: {}, sharp: /^(G|D|A|E|B|F♯|F#|C♯|C#)(?![♭b])/.test(currentSong().key || '') };
     const toU = (t) => tm.unitAt(t); // swung times drawn at their written place
     for (const x of rep.results) {
       const e = r.pat.events[x.index];
@@ -1036,7 +1044,7 @@
       const tip = [`Bar ${barNo(e.measure)}, beat ${Math.floor(e.pos / r.pat.meter.beat) + 1}`];
       if (x.status === 'miss') tip.push('missed');
       else {
-        tip.push(`${fmtMs(x.off * 1000)} ms (${x.status === 'hit' ? 'on time' : x.status})`);
+        if (settings.judgeTiming) tip.push(`${fmtMs(x.off * 1000)} ms (${x.status === 'hit' ? 'on time' : x.status})`);
         if (x.held !== null && x.held !== undefined) tip.push(`held ${Math.max(0, Math.round(x.held * 100))}%${x.len === 'long' ? ', rang into the rest' : ''}`);
         if (x.rootOk === false) tip.push(`played ${NOTE_NAMES[x.playedPc]}`);
       }
@@ -1157,6 +1165,13 @@
     $('take-bar').classList.remove('hidden');
     fitScore();
     const dr = rep.walk && rep.walk.drill;
+    if (!settings.judgeTiming) { // note choice only: no timing score, no early or late, no note lengths
+      const f = rep.walk.free, only = [...(dr ? [['Drill', `${dr.ok}/${dr.total}`, true]] : []), ['Notes heard', `${f.heard}/${f.beats}`, !dr]];
+      $('stats').innerHTML = only.map(([k, v, big]) => `<span class="stat${big ? ' big' : ''}"><b>${v}</b> ${k}</span>`).join('');
+      $('insight').textContent = '';
+      $('walk-report').innerHTML = walkHtml(rep);
+      return;
+    }
     const stats = [
       ...(dr ? [['Drill', `${dr.ok}/${dr.total}`, true]] : []),
       ['Time', rep.score + '%', !dr],

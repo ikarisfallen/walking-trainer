@@ -57,7 +57,8 @@
       if (m >= 0 && m < measures) chordsIn[m].push({ pos: c.start - m * meter.units, label: c.label });
     }
     const sectionOf = (m) => pattern.bars && pattern.bars[m] && pattern.bars[m].section;
-    const lineH = LINE_H + (review ? LANE_ROOM : 0) + (chart ? CHART_ROOM : 0) + (pitched ? PITCH_ROOM : 0);
+    const lane = !!(review && !review.noLane); // the timing lane under each stave
+    const lineH = LINE_H + (lane ? LANE_ROOM : 0) + (chart ? CHART_ROOM : 0) + (pitched ? PITCH_ROOM : 0);
     const staveTop = STAVE_TOP + (chart ? CHART_ROOM : 0);
 
     // Each bar asks for enough room for its notes and for every chord symbol to
@@ -310,7 +311,7 @@
     }
 
     if (count) drawCount(renderer.getContext().svg, pattern, barGeom);
-    if (review) drawReview(renderer.getContext().svg, pattern, review, barGeom);
+    if (lane) drawReview(renderer.getContext().svg, pattern, review, barGeom);
     return geom;
   }
 

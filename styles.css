@@ -296,3 +296,6 @@ main { min-width: 0; }
 .walk-report .ok { color: #16a34a; font-weight: 600; }
 .walk-report .no { color: #dc2626; font-weight: 600; }
 .walk-report .muted { color: #666; }
+
+/* With timing judgement off (the default), everything that reports timing is hidden. */
+.no-timing .timing-only { display: none !important; }

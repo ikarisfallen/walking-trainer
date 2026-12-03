@@ -160,6 +160,7 @@
           <label title="The chords held quietly in the background while you record, without the rhythm. Use headphones with a mic so they don't count as your notes"><input type="checkbox" id="hear-chords"> Chords during take</label>
           <label><input type="checkbox" id="hear-pattern"> Hear the root on every beat during take</label>
           <label class="hidden"><input type="checkbox" id="check-pitch"> Check root pitch (mic / MIDI)</label>
+          <label title="Off: a take is judged only on the notes you choose. On: the timing score, early and late marks, note lengths and the progress chart come back."><input type="checkbox" id="judge-timing"> Judge timing as well as note choice</label>
           <label><input type="checkbox" id="check-length"> Check how long notes are held</label>
         </div>
         <div class="field row">
@@ -227,7 +228,7 @@
         </div>
         <p id="insight" class="insight"></p>
         <div id="walk-report" class="walk-report"></div>
-        <div class="legend">
+        <div class="legend timing-only">
           <span><i class="dot hit"></i>On time</span>
           <span><i class="dot early"></i>Early</span>
           <span><i class="dot late"></i>Late</span>
@@ -248,7 +249,7 @@
 
     </main>
 
-    <div class="progress-wrap">
+    <div class="progress-wrap timing-only">
       <section class="card progress" id="progress">
         <div class="progress-head">
           <h2>Progress</h2>
