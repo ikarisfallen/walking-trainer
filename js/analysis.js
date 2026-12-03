@@ -259,6 +259,78 @@
     return 69 + 12 * Math.log2(f0 / 440);
   }
 
+  // The pitch of the note that STARTS at `t` (seconds), read over the note instead of at one instant, and told
+  // apart from whatever was already ringing. `end` is when the next note starts (or the take ends).
+  //
+  // Why pitchAt is not enough for a walking line: the note before is usually still ringing on another string.
+  // Two notes a fifth apart repeat together at the period of a note an octave below the lower one, so a period
+  // detector reports that phantom (D3 over a ringing G2 reads as G1). So the candidates the period detector
+  // offers are each checked against the spectrum: a real new note has energy at its own fundamental, and that
+  // energy was not there just before the attack. Returns { midi (fractional, sounding), conf 0..1 } or null.
+  function pitchOver(x, sr, t, end) {
+    const dec = Math.max(1, Math.round(sr / 12000)), fs = sr / dec;
+    const span = Math.max(0.07, Math.min(0.25, (end === undefined || end === null ? t + 1 : end) - t - 0.035));
+    const grab = (from, len) => { // decimated samples starting at `from` seconds, or null if outside the take
+      const s = Math.round(from * sr), n = Math.floor(len * fs);
+      if (s < 0 || s + n * dec > x.length) return null;
+      const y = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let v = 0; for (let k = 0; k < dec; k++) v += x[s + i * dec + k]; y[i] = v / dec; }
+      return y;
+    };
+    const post = grab(t + 0.025, span), pre = grab(t - 0.012 - span, span); // after the pick noise; just before the attack
+    if (!post) return null;
+    let energy = 0; for (let i = 0; i < post.length; i++) energy += post[i] * post[i];
+    const level = Math.sqrt(energy / post.length);
+    if (level < 0.002) return null;
+
+    // Candidates. Every semitone a bass can play (E1 to about E5), plus every period the YIN difference function
+    // dips at, which are tuned exactly. The grid is there because a quiet new note under a loud ringing one may
+    // not make a dip of its own.
+    const cands = [];
+    for (let m = 28; m <= 76; m++) cands.push({ f: 440 * Math.pow(2, (m - 69) / 12), grid: true });
+    const tauMin = Math.floor(fs / 1000), tauMax = Math.min(Math.floor(fs / 38), Math.floor(post.length / 2) - 2), W = post.length - tauMax - 2;
+    if (W >= 200) {
+      const d = new Float64Array(tauMax + 2); let running = 0; d[0] = 1;
+      for (let tau = 1; tau <= tauMax + 1; tau++) { let s = 0; for (let i = 0; i < W; i++) { const v = post[i] - post[i + tau]; s += v * v; } running += s; d[tau] = running ? (s * tau) / running : 1; }
+      for (let tau = Math.max(2, tauMin); tau <= tauMax; tau++) {
+        if (!(d[tau] < d[tau - 1] && d[tau] <= d[tau + 1]) || d[tau] > 0.7) continue;
+        const p = d[tau - 1], q = d[tau], r = d[tau + 1], den = p - 2 * q + r, f = fs / (den ? tau + (0.5 * (p - r)) / den : tau);
+        [1, 2, 3, 4].forEach((k) => { if (f * k < 700) cands.push({ f: f * k }); }); // and the octaves above, whose own dips may be too shallow
+      }
+    }
+
+    // Amplitude of one frequency in a window (Goertzel with a Hann window), remembered per frequency.
+    const memo = new Map();
+    const amp = (y, f, tag) => {
+      if (!y || f >= fs / 2) return 0;
+      const key = tag + Math.round(f * 8); if (memo.has(key)) return memo.get(key);
+      const w = (2 * Math.PI * f) / fs, cw = 2 * Math.cos(w), n = y.length; let s1 = 0, s2 = 0, norm = 0;
+      for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)), s0 = y[i] * h + cw * s1 - s2; s2 = s1; s1 = s0; norm += h; }
+      const v = Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - cw * s1 * s2)) / (norm / 2); memo.set(key, v); return v;
+    };
+    const WT = [1, 0.8, 0.6, 0.45, 0.3, 0.2];
+    const now = (f) => amp(post, f, 'p'), rose = (f) => Math.max(0, amp(post, f, 'p') - amp(pre, f, 'q')); // sounding now; added by this attack
+    const score = (f, part) => {
+      const v = WT.map((_, h) => part(f * (h + 1))), s = v.reduce((acc, x2, h) => acc + WT[h] * x2, 0);
+      if (s <= 0) return 0;
+      // A real note sounds at its own fundamental. A phantom (two ringing notes repeating together) does not.
+      const p1 = now(f), pTop = Math.max(now(2 * f), now(3 * f), now(4 * f));
+      let k = p1 >= 0.25 * pTop ? 1 : 0.05;
+      // Energy added half-way between this candidate's harmonics means the note is really an octave lower.
+      if (part(1.5 * f) >= 0.3 * Math.max(part(f), part(2 * f))) k *= 0.3;
+      return s * k;
+    };
+    const rank = (part) => cands.map((c) => ({ c, s: score(c.f, part) })).sort((p, q) => q.s - p.s);
+    let r = rank(rose);
+    if (!pre || r[0].s < 0.05 * level) r = rank(now); // nothing rose (the same note plucked again while it rings): what is sounding now
+    if (r[0].s <= 0) return null;
+    // Prefer an exactly tuned candidate over the semitone grid when one sits on the same note.
+    let best = r[0];
+    if (best.c.grid) { const tuned = r.find((o) => !o.c.grid && Math.abs(12 * Math.log2(o.c.f / best.c.f)) < 0.6 && o.s >= 0.6 * best.s); if (tuned) best = tuned; }
+    const second = r.find((o) => Math.abs(12 * Math.log2(o.c.f / best.c.f)) > 0.6);
+    return { midi: 69 + 12 * Math.log2(best.c.f / 440), conf: second && second.s > 0 ? best.s / (best.s + second.s) : 1 };
+  }
+
   // expected: [{ index, t, dur, beforeRest, root }] sorted by t;
   // played: [{ t, end, midi|null }] sorted by t (end = release, may be null).
   // Times are AudioContext seconds, already latency-corrected.
@@ -331,5 +403,5 @@
     };
   }
 
-  RP.analysis = { detectOnsets, noteEnds, pitchAt, grade };
+  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, grade };
 })(window.RP = window.RP || {});

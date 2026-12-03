@@ -1,46 +1,119 @@
 // Checks the walking drills on lines whose verdicts are known. Run: node tools/test-walking.js
 require('../js/walking.js');
 const W = globalThis.RP.walking;
-const meter = { num: 4, den: 4, units: 16, beat: 4 };
 // Dm7 | G7 | Cmaj7 | Cmaj7, as the song data stores chords: root pitch class and the intervals above it.
 const CH = [{ label: 'Dm7', root: 2, tones: [3, 7, 10] }, { label: 'G7', root: 7, tones: [4, 7, 10] }, { label: 'C△7', root: 0, tones: [4, 7, 11] }, { label: 'C△7', root: 0, tones: [4, 7, 11] }];
-function pattern() {
-  const events = [];
-  CH.forEach((c, m) => { for (let b = 0; b < 4; b++) events.push({ index: events.length, measure: m, pos: b * 4, units: 4, start: m * 16 + b * 4, root: c.root, tones: c.tones }); });
-  return { meter, events, chords: CH.map((c, m) => ({ start: m * 16, label: c.label, root: c.root, tones: c.tones })) };
+function pattern(num) {
+  num = num || 4; const units = num * 4, meter = { num, den: 4, units, beat: 4 }, events = [];
+  CH.forEach((c, m) => { for (let b = 0; b < num; b++) events.push({ index: events.length, measure: m, pos: b * 4, units: 4, start: m * units + b * 4, root: c.root, tones: c.tones }); });
+  return { meter, events, chords: CH.map((c, m) => ({ start: m * units, label: c.label, root: c.root, tones: c.tones })) };
 }
 const N = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 const midi = (s) => { const m = s.match(/^([A-G]b?)(\d)$/); return 12 * (+m[2] + 1) + N[m[1]]; }; // written pitch
 const take = (line) => line.split(/\s+/).map((s, i) => ({ index: i, playedMidi: s === '-' ? null : midi(s) - 12 })); // the bass sounds an octave lower
 let bad = 0;
-function expect(name, line, opts, want) {
-  const r = W.analyse(pattern(), take(line), opts), got = r.drill ? `${r.drill.ok}/${r.drill.total}` : 'free';
+const check = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL', name, JSON.stringify(got), 'want', JSON.stringify(want)); } else console.log('ok  ', name, JSON.stringify(got)); };
+function expect(name, line, opts, want, num) {
+  const r = W.analyse(pattern(num), take(line), opts), got = r.drill ? `${r.drill.ok}/${r.drill.total}` : 'free';
   if (got !== want) { bad++; console.log('FAIL', name, 'got', got, 'want', want, JSON.stringify(r.marks)); } else console.log('ok  ', name, got);
   return r;
 }
 const habit = 'D3 F3 A3 C4  G3 B3 D4 F4  C3 E3 G3 B3  C3 E3 G3 B3';        // 1 3 5 7 from every root, last bar repeated
-const linear = 'D3 E3 F3 Gb3  G3 A3 B3 Db4  C4 B3 A3 Ab3  G3 E3 D3 Db3';    // steps, a half step into every chord
+const linear = 'D3 E3 F3 Gb3  G3 A3 B3 Db4  C4 B3 A3 Ab3  G3 E3 D3 Db3';    // steps, a half step into every bar
+const shaped = 'D3 E3 F3 Gb3  G3 A3 B3 Db4  C4 D4 E4 B3  C4 D4 E4 A3';      // chord tones on 1 and 3, a half step into each bar
+const woven = 'D3 E3 F3 Gb3  G3 Bb3 B3 Db4  C4 Eb4 E4 B3  C4 Gb3 G3 A3';    // the same with outside notes on beat 2
+const thirds = 'F3 G3 A3 Bb3  B3 A3 G3 F3  E3 G3 C4 F3  E3 G3 C4 B3';        // every bar starts on the third
 
-expect('approach / habit', habit, { drill: 'approach' }, '0/2');             // C4 to G3 and F4 to C3 are leaps (the repeated chord is not a change)
-expect('approach / linear', linear, { drill: 'approach' }, '2/2');
-expect('approach above only / linear', linear, { drill: 'approach', approach: 'above' }, '1/2'); // Gb to G rises; Db to C falls
-expect('approach below only / linear', linear, { drill: 'approach', approach: 'below' }, '1/2');
-expect('tones / habit', habit, { drill: 'tones' }, '8/8');
-expect('tones / linear', linear, { drill: 'tones' }, '6/8');                 // A over Cmaj7 (the 13th) and D over Cmaj7 (the 9th) are not chord tones
-expect('chrom / habit', habit, { drill: 'chrom' }, '0/7');
-expect('chrom / linear', linear, { drill: 'chrom' }, '4/7');                  // E to F, Gb to G, Db to C and Ab to G; the others are whole steps
-expect('nearest / habit', habit, { drill: 'nearest' }, '0/2');
-expect('nearest / linear', linear, { drill: 'nearest' }, '2/2');
-expect('fresh / habit', habit, { drill: 'fresh' }, '0/4');
-expect('fresh / linear', linear, { drill: 'fresh' }, '4/4');
-expect('missed notes count against', 'D3 E3 F3 -  G3 A3 B3 Db4  C4 B3 A3 Ab3  G3 E3 D3 Db3', { drill: 'approach' }, '1/2');
-const f = expect('free / habit', habit, { drill: 'free' }, 'free').free;
-const check = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL', name, JSON.stringify(got), 'want', JSON.stringify(want)); } else console.log('ok  ', name, JSON.stringify(got)); };
-check('free: roots on changes', f.rootOnChange, { ok: 3, total: 3 });
-check('free: arpeggio bars', [f.arpBars, f.repeatBars, f.bars], [4, 1, 4]);
-check('free: leaps back to the root', f.leapToRoot, 2);
+console.log('-- built-in drills');
+// Beat 4 is judged in bars 1 to 3; the last beat of the exercise has nothing to lead into.
+expect('1 half step into the next bar / habit', habit, { drill: 'approach' }, '0/3');
+expect('1 half step into the next bar / linear', linear, { drill: 'approach' }, '3/3');
+expect('2 chord tones on 1 and 3 / habit', habit, { drill: 'tones' }, '8/8');
+expect('2 chord tones on 1 and 3 / linear', linear, { drill: 'tones' }, '6/8');  // A over Cmaj7 (the 13th) and D over Cmaj7 (the 9th) are not chord tones
+expect('3 chromatic on 2 and 4 / habit', habit, { drill: 'chrom' }, '0/7');
+expect('3 chromatic on 2 and 4 / linear', linear, { drill: 'chrom' }, '4/7');
+expect('4 nearest target / habit', habit, { drill: 'nearest' }, '0/3');           // bars 2 to 4; the first note has nothing before it
+expect('4 nearest target / linear', linear, { drill: 'nearest' }, '3/3');
+expect('5 no arpeggio bars or repeats / habit', habit, { drill: 'fresh' }, '0/4');
+expect('5 no arpeggio bars or repeats / linear', linear, { drill: 'fresh' }, '4/4');
+// 11 checks in four bars: 8 strong beats and 3 last beats. Beat 2 is never judged.
+expect('6 / shaped', shaped, { drill: 'both' }, '11/11');
+expect('6 / anything on beat 2', woven, { drill: 'both' }, '11/11');
+expect('6 / beat 2 not even heard', 'D3 - F3 Gb3  G3 - B3 Db4  C4 - E4 B3  C4 - E4 A3', { drill: 'both' }, '11/11');
+expect('6 / habit', habit, { drill: 'both' }, '8/11');
+expect('6 / linear', linear, { drill: 'both' }, '9/11');
+expect('7 third on beat 1 / thirds', thirds, { drill: 'third' }, '11/11');
+expect('7 third on beat 1 / habit', habit, { drill: 'third' }, '4/11');           // roots on beat 1 and no half-step leads: only the four beat 3s count
+expect('7 third on beat 1 / shaped', shaped, { drill: 'third' }, '7/11');         // right shape, but every bar starts on the root
+expect('free chorus', habit, { drill: 'free' }, 'free');
+expect('a missed note counts against', 'D3 E3 F3 -  G3 A3 B3 Db4  C4 B3 A3 Ab3  G3 E3 D3 Db3', { drill: 'approach' }, '2/3');
+
+console.log('-- drills built from the four boxes');
+expect('1 3 5 7 / habit', habit, { rules: ['1', '3', '5', '7'] }, '16/16');
+expect('1 3 5 7 / linear', linear, { rules: ['1', '3', '5', '7'] }, '4/16');     // the roots D, G and C on beat 1 of bars 1 to 3, and E (the 3rd) on beat 2 of bar 4
+expect('5 on beat 1 / habit', habit, { rules: ['5', 'any', 'any', 'any'] }, '0/4');
+expect('2 on beat 2 / linear', linear, { rules: ['any', '2', 'any', 'any'] }, '2/4');   // E over Dm7 and A over G7; B and E over Cmaj7 are the 7th and 3rd
+expect('chromatic from above / linear', linear, { rules: ['any', 'any', 'any', 'above'] }, '2/3');  // Gb to G rises; Db to C and Ab to G fall
+expect('chromatic from below / linear', linear, { rules: ['any', 'any', 'any', 'below'] }, '1/3');
+expect('all (any) is the free chorus', linear, { rules: ['any', 'any', 'any', 'any'] }, 'free');
+expect('unknown rule codes count as (any)', linear, { rules: ['tone', 'nonsense', undefined] }, '4/4');
+expect('a named custom drill', thirds, { rules: ['3', 'any', 'tone', 'chrom'], name: 'My thirds' }, '11/11');
+check('custom drill keeps its name', W.analyse(pattern(), take(thirds), { rules: ['3', 'any', 'tone', 'chrom'], name: 'My thirds' }).drill.name, 'My thirds');
+// 3/4: beat 1 uses the first box, beat 2 the second, and beat 3 (the last) the fourth, the one that leads into the next bar.
+expect('3/4 uses boxes 1, 2 and 4', 'D3 E3 Gb3  G3 A3 Db4  C4 D4 B3  C4 D4 E4', { rules: ['1', 'any', '5', 'chrom'] }, '7/7', 3);
+
+console.log('-- several chords in one bar');
+// bars: each a list of [beat, chord]. The count of rules starts again at every new chord.
+const DM = { label: 'Dm7', root: 2, tones: [3, 7, 10] }, G7 = { label: 'G7', root: 7, tones: [4, 7, 10] }, CM = { label: 'C△7', root: 0, tones: [4, 7, 11] }, A7 = { label: 'A7', root: 9, tones: [4, 7, 10] }, BB = { label: 'B♭7', root: 10, tones: [4, 7, 10] };
+function barsPattern(bars) {
+  const meter = { num: 4, den: 4, units: 16, beat: 4 }, events = [], chords = []; let cur = null;
+  bars.forEach((bar, m) => { bar.forEach(([beat, c]) => chords.push({ start: m * 16 + beat * 4, label: c.label, root: c.root, tones: c.tones })); for (let b = 0; b < 4; b++) { const hit = bar.filter(([beat]) => beat <= b); if (hit.length) cur = hit[hit.length - 1][1]; events.push({ index: events.length, measure: m, pos: b * 4, units: 4, start: m * 16 + b * 4, root: cur.root, tones: cur.tones }); } });
+  return { meter, events, chords };
+}
+const score = (pat, line, rules) => { const r = W.analyse(pat, take(line), { rules }); return r.drill ? `${r.drill.ok}/${r.drill.total}` : 'free'; };
+const twoPerBar = barsPattern([[[0, BB], [2, A7]], [[0, DM], [2, G7]], [[0, DM], [2, G7]]]);
+// David's example: "3 then 1" on each chord. Bar 1 has the root first (wrong on both beats of B♭7), the rest is right.
+check('two chords: boxes 1 and 2 for each chord', score(twoPerBar, 'Bb2 D3 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3', ['3', '1', '5', '7']), '10/12');
+check('two chords: boxes 3 and 4 are not used', score(twoPerBar, 'D3 Bb2 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3', ['3', '1', 'any', 'any']), '12/12');
+check('two chords: which box each beat used', W.analyse(twoPerBar, take('D3 Bb2 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3'), { rules: ['3', '1', '5', '7'] }).beats.slice(0, 4).map((b) => b.slot), [0, 1, 0, 1]);
+const fourPerBar = barsPattern([[[0, DM], [1, G7], [2, CM], [3, A7]], [[0, DM]]]);
+check('a chord on every beat: box 1 for all four', score(fourPerBar, 'F3 B2 E3 Db3  D3 F3 A3 C4', ['3', '1', '5', '7']), '6/8'); // all four thirds in bar 1; bar 2 is one chord, where D F A C misses boxes 1 and 2 (3rd, root) and meets 3 and 4
+check('a chord on every beat: slots', W.analyse(fourPerBar, take('F3 B2 E3 Db3  D3 F3 A3 C4'), { rules: ['3', '1', '5', '7'] }).beats.map((b) => b.slot), [0, 0, 0, 0, 0, 1, 2, 3]);
+const mixed = barsPattern([[[0, DM], [3, G7]], [[0, CM]]]);
+check('a chord for three beats then one: 1 2 3 then 1', W.analyse(mixed, take('D3 E3 F3 G3  C3 D3 E3 G3'), { rules: ['1', 'any', 'any', 'any'] }).beats.map((b) => b.slot), [0, 1, 2, 0, 0, 1, 2, 3]);
+check('the same chord written twice in a bar is one chord', W.analyse(barsPattern([[[0, DM], [2, DM]]]), take('D3 E3 F3 G3'), { rules: ['1', 'any', 'any', 'any'] }).beats.map((b) => b.slot), [0, 1, 2, 3]);
+
+console.log('-- what each degree means on a chord');
+check('3 of a dominant chord', W.degreeSemis(3, [4, 7, 10]), [4]);
+check('3 of a minor chord', W.degreeSemis(3, [3, 7, 10]), [3]);
+check('5 of a half-diminished chord', W.degreeSemis(5, [3, 6, 10]), [6]);
+check('7 of a diminished chord', W.degreeSemis(7, [3, 6, 9]), [9]);
+check('7 of a sixth chord (none written): either', W.degreeSemis(7, [4, 7, 9]), [11, 10]);
+check('6 of a minor seventh (Dorian)', W.degreeSemis(6, [3, 7, 10]), [9]);
+check('2 of a half-diminished chord: either', W.degreeSemis(2, [3, 6, 10]), [1, 2]);
+check('4 of a major chord', W.degreeSemis(4, [4, 7, 11]), [5]);
+check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone. Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.');
+
+console.log('-- the free report');
+const f = W.analyse(pattern(), take(habit), { drill: 'free' }).free;
+check('roots on chord changes', f.rootOnChange, { ok: 3, total: 3 });
+check('arpeggio bars, repeated bars, bars', [f.arpBars, f.repeatBars, f.bars], [4, 1, 4]);
+check('leaps back to the root', f.leapToRoot, 2);
 const g = W.analyse(pattern(), take(linear), { drill: 'free' });
-check('free: labels', g.beats.slice(0, 8).map((b) => b.label), ['1', '9', '♭3', '3', '1', '9', '3', '♯11']);
-check('free: half-step arrivals', g.free.halfStep, { ok: 2, total: 2 });
+check('degree labels', g.beats.slice(0, 8).map((b) => b.label), ['1', '9', '♭3', '3', '1', '9', '3', '♯11']);
+check('half-step arrivals at chord changes', g.free.halfStep, { ok: 2, total: 2 });
+check('chord tones on strong beats, half steps on weak beats', [g.free.strongChordTone, g.free.weakHalfStep], [{ ok: 6, total: 8 }, { ok: 4, total: 7 }]);
+
+console.log('-- fretless intonation');
+// The whole take 35 cents sharp, with one note 20 cents sharper still. Rounding each note on its own would turn that one
+// into its upper neighbour; measured from the take's own centre it is the note that was meant.
+const sharp = take(linear).map((x, i) => ({ index: x.index, playedMidi: x.playedMidi + 0.35 + (i === 5 ? 0.2 : 0) }));
+const s = W.analyse(pattern(), sharp, { drill: 'approach' });
+check('same verdict as in tune', [s.drill.ok, s.drill.total], [3, 3]);
+check('same notes as in tune', s.beats.map((b) => b.midi), g.beats.map((b) => b.midi));
+check('centre found, no note counted as wide', [s.free.intonation.centre > 30 && s.free.intonation.centre < 42, s.free.intonation.wide], [true, 0]);
+const flat = take(linear).map((x, i) => ({ index: x.index, playedMidi: x.playedMidi - 0.2 + (i === 3 ? 0.4 : 0) }));
+check('one note 40 cents off the rest is counted, not judged', W.analyse(pattern(), flat, { drill: 'free' }).free.intonation.wide, 1);
+
 console.log(bad ? `${bad} problem(s)` : 'all walking checks passed');
 process.exit(bad ? 1 : 0);

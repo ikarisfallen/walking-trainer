@@ -8,15 +8,24 @@ latency calibration, note detection and timing report.
 ## What is different from Rhythm Practice
 
 - The written exercise is always a quarter note on every beat. The rhythm generator's options are hidden.
-- **Drill** (next to the song picker) chooses what is judged:
-  - *Free chorus*: nothing is marked; the report describes the line.
-  - *1 Half step into every chord*: the last beat before each new chord is a half step from the next note
-    (from above, from below, or either).
-  - *2 Chord tones on beats 1 and 3*.
-  - *3 Chromatic on 2 and 4*: beats 2 and 4 are each a half step from the note that follows.
-  - *4 Nearest target*: each new chord starts on its root, third or fifth, whichever is closest; no leaping
-    back to the root.
-  - *5 No 1-3-5-7 bars, no repeats*.
+- **Drill** (next to the song picker) chooses what is judged. A drill is four rules, one for each beat of the bar,
+  shown in four boxes under the picker. Each box can be:
+  - `1 3 5 7 2 4 6`: that degree of the chord sounding on the beat (the chord's own third, fifth and seventh where
+    it has them, the rest from its scale);
+  - *(chord tone)*: the root, third, fifth or seventh;
+  - *(chromatic)*: a half step above or below the next note, or *(chromatic from above)* / *(chromatic from below)*;
+  - *(nearest neighbor)*: the root, third or fifth, whichever is closest to the note before;
+  - *(any)*: not judged.
+- Picking a drill fills in the boxes. Changing a box changes what the next take is judged on straight away. Type a
+  name and press **Save as new** to keep the boxes as a drill of your own, or **Update** to save the boxes and the
+  name over the drill that is selected. A built-in drill you have updated gets a **Reset** button; a drill of your
+  own gets **Delete**. With all four boxes on *(any)* nothing is marked and you get the report only.
+- Built-in drills: Free chorus; 1 half step into the next bar; 2 chord tones on 1 and 3; 3 chromatic on 2 and 4;
+  4 nearest target on beat 1; 5 no 1-3-5-7 bars and no repeats (judged a bar at a time, so the boxes do not apply);
+  6 chord tones on 1 and 3 with a half step into the next bar; 7 the same with the third on beat 1.
+- In 3/4 the three beats use boxes 1, 2 and 4: the last beat of the bar always takes the fourth box.
+- The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 2; with a chord
+  on every beat each uses box 1. In general the count starts again wherever a new chord begins.
 - After a take the staff shows the notes it heard on a bass clef, with each note's degree in the chord under
   it. In a drill, green noteheads followed the rule and red ones did not (hover for the reason). The lane under
   the staff still shows timing.
@@ -26,6 +35,11 @@ latency calibration, note detection and timing report.
   the timing score, early and late marks, note lengths, the lane under the staff and the progress chart are hidden;
   timing is still used to work out which beat each note belongs to.
 - Pitch is written an octave above where the bass sounds, as bass parts are.
+- Intonation is never judged. Each note is named from where the take as a whole sits between the semitones, so a
+  fretless line played consistently sharp or flat is read as the notes that were meant. "The line" says how far off
+  centre the take was and how many notes strayed more than 25 cents from there.
+- The pitch of each note is read over the whole note and told apart from a string that is still ringing
+  (`pitchOver` in `js/analysis.js`; `node tools/test-pitch.js` measures it on a simulated bass).
 - Tapping on the keyboard has no pitch, so drills need the microphone, a direct input or MIDI.
 
 `js/walking.js` holds the judging and has no audio or page code; `node tools/test-walking.js` checks it on

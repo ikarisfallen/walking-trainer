@@ -156,9 +156,9 @@
   function closeMic() {
     if (!mic) return;
     mic.stream.getTracks().forEach((t) => t.stop());
-    mic.node.onaudioprocess = null;
+    if (mic.node) { mic.node.onaudioprocess = null; if (mic.node.port) mic.node.port.onmessage = null; }
     mic.src.disconnect();
-    mic.node.disconnect();
+    if (mic.node) mic.node.disconnect();
     mic = null;
   }
 
@@ -173,18 +173,49 @@
     if (id) audio.deviceId = { exact: id };
     const stream = await navigator.mediaDevices.getUserMedia({ audio });
     const src = c.createMediaStreamSource(stream);
-    const BUF = 1024;
-    const node = c.createScriptProcessor(BUF, 1, 1);
     const sink = c.createGain();
     sink.gain.value = 0;
-    mic = { deviceId: id, stream, src, node, chunks: [], recording: false, level: 0 };
-    node.onaudioprocess = (ev) => {
-      const d = ev.inputBuffer.getChannelData(0);
+    const m = mic = { deviceId: id, stream, src, node: null, chunks: [], recording: false, level: 0 };
+    const take = (t, d) => { // one block of input: t = AudioContext time of its first sample
       let peak = 0;
       for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
-      mic.level = Math.max(peak, mic.level * 0.9);
-      if (mic.recording) mic.chunks.push({ t: ev.playbackTime - BUF / c.sampleRate, data: new Float32Array(d) });
+      m.level = Math.max(peak, m.level * 0.9);
+      if (m.recording) m.chunks.push({ t, data: d });
     };
+    let node = null;
+    // Record on the audio thread. The older ScriptProcessor runs on the page's main thread, and whenever the page is
+    // busy (drawing the cursor, laying out the score) it drops blocks: clicks in the recording, and time lost.
+    if (c.audioWorklet && window.AudioWorkletNode) {
+      try {
+        if (!c.rpCaptureReady) {
+          const code = `class RPCapture extends AudioWorkletProcessor {
+            constructor() { super(); this.buf = new Float32Array(2048); this.n = 0; this.t = 0; }
+            process(inputs) {
+              const ch = inputs[0] && inputs[0][0];
+              if (ch) {
+                if (this.n === 0) this.t = currentFrame / sampleRate;
+                this.buf.set(ch, this.n); this.n += ch.length;
+                if (this.n >= this.buf.length) { this.port.postMessage({ t: this.t, data: this.buf }, [this.buf.buffer]); this.buf = new Float32Array(2048); this.n = 0; }
+              }
+              return true;
+            }
+          }
+          registerProcessor('rp-capture', RPCapture);`;
+          const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+          c.rpCaptureReady = c.audioWorklet.addModule(url);
+        }
+        await c.rpCaptureReady;
+        node = new AudioWorkletNode(c, 'rp-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+        node.port.onmessage = (ev) => take(ev.data.t, ev.data.data);
+      } catch (e) { node = null; c.rpCaptureReady = null; }
+    }
+    if (!node) { // browsers without AudioWorklet
+      const BUF = 1024;
+      node = c.createScriptProcessor(BUF, 1, 1);
+      node.onaudioprocess = (ev) => take(ev.playbackTime - BUF / c.sampleRate, new Float32Array(ev.inputBuffer.getChannelData(0)));
+    }
+    m.node = node;
+    if (mic !== m) { stream.getTracks().forEach((t) => t.stop()); return mic; } // another input was opened while this one loaded
     src.connect(node);
     node.connect(sink);
     sink.connect(c.destination);

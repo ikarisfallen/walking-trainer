@@ -1,5 +1,5 @@
-// Judging a walking line: what each beat's note is against the chord sounding there, the five drills,
-// and the free-chorus report. Pure functions: no audio, no DOM.
+// Judging a walking line: what each beat's note is against the chord sounding there, drills made of one rule per
+// beat, and the free-chorus report. Pure functions: no audio, no DOM.
 //
 // A pattern is four (or three) quarter notes a bar; each event carries the chord at that beat as
 // e.root (pitch class) and e.tones (intervals above the root, e.g. [4, 7, 10]). `results` is the take as
@@ -9,15 +9,38 @@
   'use strict';
 
   const mod = (n, m) => ((n % m) + m) % m;
-  const DRILLS = [
-    { id: 'free', name: 'Free chorus (report only)', hint: 'Walk however you like. The report describes the line; nothing is marked right or wrong.' },
-    { id: 'approach', name: '1 · Half step into every chord', hint: 'The last beat before each new chord is a half step away from the note you play on the new chord.' },
-    { id: 'tones', name: '2 · Chord tones on beats 1 and 3', hint: 'Beats 1 and 3 are the root, third, fifth or seventh of the chord sounding there.' },
-    { id: 'chrom', name: '3 · Chromatic on 2 and 4', hint: 'Beats 2 and 4 are each a half step from the note that follows them.' },
-    { id: 'nearest', name: '4 · Nearest target', hint: 'Each new chord starts on its root, third or fifth, whichever is closest to where you were. No leaping back to the root.' },
-    { id: 'fresh', name: '5 · No 1-3-5-7 bars, no repeats', hint: 'No bar that is only the arpeggio from the root, and no bar that repeats the one before it.' },
+  const WIDE_CENTS = 25; // within this of the take's own centre, a fretless note is simply in tune
+
+  // A drill is four rules, one for each beat of the bar. The choices, in the order the dropdowns show them:
+  const RULES = [
+    ['1', '1'], ['3', '3'], ['5', '5'], ['7', '7'], ['2', '2'], ['4', '4'], ['6', '6'],
+    ['tone', '(chord tone)'], ['chrom', '(chromatic)'], ['above', '(chromatic from above)'], ['below', '(chromatic from below)'],
+    ['near', '(nearest neighbor)'], ['any', '(any)'],
   ];
-  const APPROACH = { either: 'from above or below', above: 'from above only', below: 'from below only' };
+  const ANY = ['any', 'any', 'any', 'any'];
+  // Built-in drills. `special` drills are judged a whole bar at a time, so the four rules do not describe them.
+  const DRILLS = [
+    { id: 'free', name: 'Free chorus (report only)', rules: ANY },
+    { id: 'approach', name: '1 · Half step into the next bar', rules: ['any', 'any', 'any', 'chrom'] },
+    { id: 'tones', name: '2 · Chord tones on beats 1 and 3', rules: ['tone', 'any', 'tone', 'any'] },
+    { id: 'chrom', name: '3 · Chromatic on 2 and 4', rules: ['any', 'chrom', 'any', 'chrom'] },
+    { id: 'nearest', name: '4 · Nearest target on beat 1', rules: ['near', 'any', 'any', 'any'] },
+    { id: 'fresh', name: '5 · No 1-3-5-7 bars, no repeats', rules: ANY, special: true, hint: 'No bar that is only the arpeggio from the root, and no bar that repeats the one before it. This one is judged a bar at a time, so the four boxes do not apply.' },
+    { id: 'both', name: '6 · Chord tones on 1 and 3, half step into the next bar', rules: ['tone', 'any', 'tone', 'chrom'] },
+    { id: 'third', name: '7 · Third on beat 1, half step into the next bar', rules: ['3', 'any', 'tone', 'chrom'] },
+  ];
+  const ORD = { 1: 'root', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th', 6: '6th', 7: '7th' };
+  const cleanRules = (r) => [0, 1, 2, 3].map((i) => (r && RULES.some((x) => x[0] === r[i]) ? r[i] : 'any'));
+
+  // What a set of rules asks for, in words.
+  function describe(rules) {
+    const r = cleanRules(rules);
+    if (r.every((x) => x === 'any')) return 'Walk however you like. The report describes the line; nothing is marked right or wrong.';
+    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone' : x === 'near' ? 'the root, third or fifth nearest to the note before'
+      : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
+        : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : `the ${ORD[x]} of the chord`;
+    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
+  }
 
   // Name of an interval above the root, in the chord's own terms.
   function degreeName(deg, tones) {
@@ -31,123 +54,166 @@
     if (has(3)) return has(11) ? [0, 2, 3, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 9, 10];
     return has(10) ? [0, 2, 4, 5, 7, 9, 10] : [0, 2, 4, 5, 7, 9, 11];
   }
+  // The semitones above the root that count as scale degree n (1 to 7) of this chord. The chord's own third, fifth and
+  // seventh are used where it has them; the rest come from the chord's scale. Where a chord leaves a degree open
+  // (the 7th of a plain triad, the 2nd of a half-diminished chord), both usual choices count.
+  function degreeSemis(n, tones) {
+    const has = (x) => tones.includes(x), sc = scaleOf(tones);
+    const third = tones.find((t) => t === 3 || t === 4), fifth = tones.find((t) => t >= 6 && t <= 8);
+    if (n === 1) return [0];
+    if (n === 3) return third !== undefined ? [third] : [3, 4];
+    if (n === 5) return fifth !== undefined ? [fifth] : [7];
+    if (n === 7) return has(3) && has(6) && has(9) ? [9] : has(10) ? [10] : has(11) ? [11] : has(3) ? [10, 11] : [11, 10];
+    if (n === 2) return sc.includes(1) ? [1, 2] : [2];
+    if (n === 4) return [5];
+    return sc.includes(9) && sc.includes(8) ? [8, 9] : sc.includes(9) ? [9] : [8]; // 6
+  }
 
   // One entry per written note, in order.
   function beatsOf(pattern, results) {
     const byIndex = new Map(results.map((x) => [x.index, x]));
     const beat = pattern.meter.beat, chords = pattern.chords || [];
     let ci = 0, lastLabel = null;
-    return pattern.events.filter((e) => !e.rest && !e.tie).map((e) => {
-      const x = byIndex.get(e.index), raw = x && x.playedMidi !== null && x.playedMidi !== undefined ? x.playedMidi : null;
+    // A fretless bass (or one tuned a little off) sits consistently sharp or flat. Find where this take's notes sit
+    // between the semitones, on average, and name each note from there, so a line played 30 cents sharp throughout
+    // is not read as a mix of right notes and their upper neighbours. The average is taken round the circle, so
+    // "49 cents sharp" and "49 cents flat" count as close together.
+    const raws = results.map((x) => x.playedMidi).filter((v) => v !== null && v !== undefined);
+    let centre = 0;
+    if (raws.length >= 4) { let sx = 0, sy = 0; raws.forEach((v) => { const a = 2 * Math.PI * (v - Math.floor(v)); sx += Math.cos(a); sy += Math.sin(a); }); centre = Math.atan2(sy, sx) / (2 * Math.PI); }
+    const beats = pattern.events.filter((e) => !e.rest && !e.tie).map((e) => {
+      const x = byIndex.get(e.index), raw = x && x.playedMidi !== null && x.playedMidi !== undefined ? x.playedMidi - centre : null;
       const midi = raw === null ? null : Math.round(raw) + 12; // written pitch: bass sounds an octave lower
       let change = false;
       while (ci < chords.length && chords[ci].start <= e.start + 1e-6) { if (Math.abs(chords[ci].start - e.start) < 1e-6 && chords[ci].label !== lastLabel) change = true; lastLabel = chords[ci].label; ci++; }
       const tones = e.tones || [], known = e.root !== null && e.root !== undefined;
       const deg = midi === null || !known ? null : mod(midi - e.root, 12);
-      const first3 = tones.slice().sort((a, b) => a - b); // third, fifth, seventh as given
-      const isChordTone = deg !== null && (deg === 0 || tones.includes(deg));
-      const third = first3.find((t) => t === 3 || t === 4), fifth = first3.find((t) => t >= 6 && t <= 8);
+      const third = tones.find((t) => t === 3 || t === 4), fifth = tones.find((t) => t >= 6 && t <= 8);
       return {
         index: e.index, measure: e.measure, pos: Math.round(e.pos / beat), start: e.start, midi, known, root: known ? e.root : null, tones,
-        change, deg, label: deg === null ? null : degreeName(deg, tones), chordTone: isChordTone,
+        change, deg, label: deg === null ? null : degreeName(deg, tones), chordTone: deg !== null && (deg === 0 || tones.includes(deg)),
         r35: deg !== null && (deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7)),
         inScale: deg !== null && scaleOf(tones).includes(deg), cents: raw === null ? null : Math.round((raw - Math.round(raw)) * 100),
       };
     });
+    beats.centre = Math.round(centre * 100);
+    // Which of the four rules each beat uses. With one chord in the bar, the beats take the boxes in order. With
+    // several chords, the count starts again at each new chord: two chords use boxes 1 and 2 twice, and a chord on
+    // every beat uses box 1 four times.
+    const num = pattern.meter.num; let k = 0, measure = -1; const split = new Set();
+    beats.forEach((b) => { if (b.change && b.pos > 0) split.add(b.measure); });
+    beats.forEach((b) => {
+      if (b.measure !== measure || b.change) k = 0; else k++;
+      measure = b.measure;
+      b.slot = split.has(b.measure) ? Math.min(k, 3) : slotOf(b.pos, num);
+    });
+    return beats;
   }
 
   const arrival = (iv) => iv === -1 ? 'half step from above' : iv === 1 ? 'half step from below' : iv === -2 ? 'whole step from above' : iv === 2 ? 'whole step from below'
     : iv === 5 || iv === -7 ? 'from the fifth' : iv === 0 ? 'the same note' : `a leap of ${Math.abs(iv)} semitones`;
 
-  // Bars as arrays of beats, with what the drill "fresh" needs.
+  // Is b the root, third or fifth of its chord, and no further from the note before than the closest of those?
+  function nearest(b, prev) {
+    if (b.midi === null || prev.midi === null) return { ok: false, why: 'not heard' };
+    const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
+    const pcs = [0, third, fifth].filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
+    let dmin = 99; for (let m = prev.midi - 11; m <= prev.midi + 11; m++) if (pcs.includes(mod(m, 12)) && m !== prev.midi) dmin = Math.min(dmin, Math.abs(m - prev.midi));
+    const moved = Math.abs(b.midi - prev.midi), ok = b.r35 && moved <= Math.max(2, dmin);
+    return { ok, why: !b.r35 ? `${b.label} is not the root, third or fifth` : ok ? `${b.label}, ${moved} semitone${moved === 1 ? '' : 's'} away` : `${b.label} by a leap of ${moved} semitones; a target was ${dmin} away` };
+  }
+
+  // Which of the four rules a beat uses. In 3/4 the last beat takes the fourth rule (the one that leads into the next
+  // bar), so the third box is unused there.
+  const slotOf = (pos, num) => (num === 4 ? pos : pos === 0 ? 0 : pos === num - 1 ? 3 : Math.min(pos, 2));
+
+  // One check per judged beat: [{ b, ok, why }]. Beats whose rule is "any" are not judged, nor is a beat whose rule
+  // needs a neighbour it does not have (the last beat of the exercise cannot lead anywhere). `byPosition` ignores
+  // chord changes inside the bar and uses the beat's place in the bar (for the report's fixed descriptions).
+  function judge(beats, rules, num, byPosition) {
+    const out = [];
+    beats.forEach((b, i) => {
+      const rule = rules[byPosition ? slotOf(b.pos, num) : b.slot], prev = i > 0 ? beats[i - 1] : null, next = beats[i + 1] || null;
+      if (rule === 'any') return;
+      if (rule === 'chrom' || rule === 'above' || rule === 'below') {
+        if (!next) return;
+        const heard = b.midi !== null && next.midi !== null, iv = heard ? next.midi - b.midi : null; // negative: this note is above the next
+        const ok = heard && (rule === 'chrom' ? Math.abs(iv) === 1 : rule === 'above' ? iv === -1 : iv === 1);
+        const where = iv === -1 ? 'a half step above the next note' : iv === 1 ? 'a half step below the next note' : `${Math.abs(iv)} semitones from the next note`;
+        out.push({ b, ok, why: !heard ? 'not heard' : ok ? where : Math.abs(iv) === 1 ? `${where}, not ${rule === 'above' ? 'above' : 'below'} it` : `${where}, not a half step` });
+      } else if (rule === 'near') {
+        if (!prev || !b.known) return;
+        out.push(Object.assign({ b }, nearest(b, prev)));
+      } else if (rule === 'tone') {
+        if (!b.known) return;
+        out.push({ b, ok: b.chordTone, why: b.midi === null ? 'not heard' : b.chordTone ? `${b.label}, a chord tone` : `${b.label} is not a chord tone` });
+      } else {
+        if (!b.known) return;
+        const ok = b.deg !== null && degreeSemis(+rule, b.tones).includes(b.deg);
+        out.push({ b, ok, why: b.midi === null ? 'not heard' : ok ? `${b.label}, the ${ORD[rule]}` : `${b.label} is not the ${ORD[rule]}` });
+      }
+    });
+    return out;
+  }
+
+  // Bars as arrays of beats, with what the bar-at-a-time drill needs.
   function barsOf(beats, num) {
     const bars = new Map();
     beats.forEach((b) => { if (!bars.has(b.measure)) bars.set(b.measure, []); bars.get(b.measure).push(b); });
-    return Array.from(bars.values()).map((bs) => {
+    const list = Array.from(bars.values()).map((bs) => {
       const full = bs.length === num && bs.every((b) => b.midi !== null && b.known);
       const oneChord = bs.filter((b) => b.change).length <= 1 && bs.every((b) => b.root === bs[0].root);
       return { beats: bs, full, oneChord, arp: full && oneChord && bs[0].deg === 0 && bs.every((b) => b.chordTone), sig: full ? bs.map((b) => `${b.root}:${b.deg}`).join(' ') : null };
     });
+    list.forEach((bar, k) => { bar.repeat = !!(bar.full && k > 0 && list[k - 1].full && list[k - 1].sig === bar.sig); });
+    return list;
   }
 
-  // opts: { drill, approach: 'either' | 'above' | 'below' }
+  // opts: { rules: four rule codes, name } for a drill made of rules; or { special: 'fresh', name }; or, for the
+  // built-in drills, just { drill: id }. With every rule "any" there is no drill, only the report.
   function analyse(pattern, results, opts) {
     opts = opts || {};
-    const beats = beatsOf(pattern, results), num = pattern.meter.num, marks = {};
-    const strong = (b) => b.pos === 0 || (num === 4 && b.pos === 2);
-    const mark = (b, ok, why) => { marks[b.index] = { ok, why }; return ok; };
-    const checks = { approach: [], tones: [], chrom: [], nearest: [], fresh: [] };
+    const builtin = opts.drill ? DRILLS.find((d) => d.id === opts.drill) : null;
+    const special = opts.special || (builtin && builtin.special ? builtin.id : null);
+    const rules = cleanRules(opts.rules || (builtin && builtin.rules));
+    const name = opts.name || (builtin && builtin.name) || 'Drill';
+    const beats = beatsOf(pattern, results), num = pattern.meter.num, marks = {}, bars = barsOf(beats, num);
 
-    beats.forEach((b, i) => {
-      const prev = i > 0 ? beats[i - 1] : null, next = beats[i + 1] || null;
-      // 1. Half step into every chord: judged on the note before the change.
-      if (b.change && prev) {
-        const heard = b.midi !== null && prev.midi !== null, iv = heard ? b.midi - prev.midi : null;
-        const dirOk = opts.approach === 'above' ? iv === -1 : opts.approach === 'below' ? iv === 1 : Math.abs(iv) === 1;
-        checks.approach.push({ b: prev, ok: heard && dirOk, why: !heard ? 'not heard' : dirOk ? arrival(iv) : `${arrival(iv)}, not a half step${opts.approach === 'above' && iv === 1 ? ' from above' : opts.approach === 'below' && iv === -1 ? ' from below' : ''}` });
-      }
-      // 2. Chord tones on the strong beats.
-      if (strong(b) && b.known) checks.tones.push({ b, ok: b.chordTone, why: b.midi === null ? 'not heard' : b.chordTone ? `${b.label}, a chord tone` : `${b.label} is not a chord tone` });
-      // 3. Weak beats lead by half step into the next note.
-      if (!strong(b) && next) {
-        const heard = b.midi !== null && next.midi !== null, iv = heard ? next.midi - b.midi : null;
-        checks.chrom.push({ b, ok: heard && Math.abs(iv) === 1, why: !heard ? 'not heard' : Math.abs(iv) === 1 ? 'a half step into the next note' : `${Math.abs(iv)} semitones from the next note` });
-      }
-      // 4. Nearest root, third or fifth of the new chord.
-      if (b.change && prev && b.known) {
-        const heard = b.midi !== null && prev.midi !== null;
-        let ok = false, why = 'not heard';
-        if (heard) {
-          const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
-          const pcs = [0, third, fifth].filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
-          let dmin = 99; for (let m = prev.midi - 11; m <= prev.midi + 11; m++) if (pcs.includes(mod(m, 12)) && m !== prev.midi) dmin = Math.min(dmin, Math.abs(m - prev.midi));
-          const moved = Math.abs(b.midi - prev.midi);
-          ok = b.r35 && moved <= Math.max(2, dmin);
-          why = !b.r35 ? `${b.label} is not the root, third or fifth` : ok ? `${b.label}, ${moved} semitone${moved === 1 ? '' : 's'} away` : `${b.label} by a leap of ${moved} semitones; a target was ${dmin} away`;
-        }
-        checks.nearest.push({ b, ok, why });
-      }
-    });
-    // 5. Per bar.
-    const bars = barsOf(beats, num);
-    bars.forEach((bar, k) => {
-      if (!bar.full) return;
-      const prev = k > 0 ? bars[k - 1] : null, repeat = !!(prev && prev.full && prev.sig === bar.sig);
-      const ok = !bar.arp && !repeat, why = bar.arp ? 'only the arpeggio from the root' : repeat ? 'the same as the bar before' : 'fresh';
-      bar.repeat = repeat;
-      bar.beats.forEach((b) => checks.fresh.push({ b, ok, why, bar: k }));
-    });
-
-    const id = opts.drill && checks[opts.drill] ? opts.drill : null;
     let drill = null;
-    if (id) {
-      const list = checks[id]; list.forEach((c) => mark(c.b, c.ok, c.why));
-      const units = id === 'fresh' ? new Map(list.map((c) => [c.bar, c.ok])) : null;
-      const total = units ? units.size : list.length, ok = units ? Array.from(units.values()).filter(Boolean).length : list.filter((c) => c.ok).length;
-      drill = { id, name: DRILLS.find((d) => d.id === id).name, ok, total, unit: id === 'fresh' ? 'bars' : id === 'approach' || id === 'nearest' ? 'chord changes' : 'beats' };
+    if (special === 'fresh') {
+      const full = bars.filter((b) => b.full);
+      full.forEach((bar) => { const ok = !bar.arp && !bar.repeat, why = bar.arp ? 'only the arpeggio from the root' : bar.repeat ? 'the same as the bar before' : 'fresh'; bar.beats.forEach((b) => { marks[b.index] = { ok, why }; }); });
+      drill = { id: 'fresh', name, ok: full.filter((b) => !b.arp && !b.repeat).length, total: full.length, unit: 'bars', perBar: true };
+    } else if (rules.some((r) => r !== 'any')) {
+      const list = judge(beats, rules, num);
+      list.forEach((c) => { marks[c.b.index] = { ok: c.ok, why: c.why }; });
+      drill = { id: opts.drill || 'custom', name, ok: list.filter((c) => c.ok).length, total: list.length, unit: 'beats', rules };
     }
 
-    // The free report: the same checks as descriptions.
+    // The free report: the same kinds of check as descriptions of the whole line.
     const count = (list) => ({ ok: list.filter((c) => c.ok).length, total: list.length });
     const heard = beats.filter((b) => b.midi !== null);
     const changes = beats.filter((b, i) => b.change && i > 0 && b.midi !== null && beats[i - 1].midi !== null);
-    const types = {}; changes.forEach((b) => { const k = arrival(b.midi - beats[beats.indexOf(b) - 1].midi).replace(/a leap of \d+ semitones/, 'a leap'); types[k] = (types[k] || 0) + 1; });
+    const into = (b) => b.midi - beats[beats.indexOf(b) - 1].midi;
+    const types = {}; changes.forEach((b) => { const k = arrival(into(b)).replace(/a leap of \d+ semitones/, 'a leap'); types[k] = (types[k] || 0) + 1; });
     const firsts = beats.filter((b) => b.change && b.midi !== null && b.known);
     const ivs = []; for (let i = 1; i < beats.length; i++) if (beats[i].midi !== null && beats[i - 1].midi !== null) ivs.push(beats[i].midi - beats[i - 1].midi);
     const fullBars = bars.filter((b) => b.full);
     const free = {
       heard: heard.length, beats: beats.length,
       rootOnChange: { ok: firsts.filter((b) => b.deg === 0).length, total: firsts.length },
-      halfStep: count(checks.approach.map((c) => ({ ok: /^half step/.test(c.why) }))), arrivals: types,
-      strongChordTone: count(checks.tones), weakHalfStep: count(checks.chrom), nearest: count(checks.nearest),
-      leapToRoot: changes.filter((b) => b.deg === 0 && Math.abs(b.midi - beats[beats.indexOf(b) - 1].midi) > 4).length,
+      halfStep: { ok: changes.filter((b) => Math.abs(into(b)) === 1).length, total: changes.length }, arrivals: types,
+      strongChordTone: count(judge(beats, ['tone', 'any', 'tone', 'any'], num, true)), weakHalfStep: count(judge(beats, ['any', 'chrom', 'any', 'chrom'], num, true)),
+      leapToRoot: changes.filter((b) => b.deg === 0 && Math.abs(into(b)) > 4).length,
       arpBars: fullBars.filter((b) => b.arp).length, repeatBars: fullBars.filter((b) => b.repeat).length, bars: fullBars.length,
       steps: { ok: ivs.filter((v) => Math.abs(v) <= 2 && v !== 0).length, total: ivs.length },
       outside: { ok: heard.filter((b) => b.known && !b.inScale).length, total: heard.filter((b) => b.known).length },
       low: heard.length ? Math.min(...heard.map((b) => b.midi)) : null, high: heard.length ? Math.max(...heard.map((b) => b.midi)) : null,
+      // Intonation is described, never judged: where the take sits overall, and how many notes strayed more than a quarter of a semitone from there.
+      intonation: { centre: beats.centre, wide: heard.filter((b) => Math.abs(b.cents) > WIDE_CENTS).length, total: heard.length, band: WIDE_CENTS },
     };
     return { beats, drill, marks, free };
   }
 
-  RP.walking = { DRILLS, APPROACH, analyse, degreeName };
+  RP.walking = { DRILLS, RULES, analyse, describe, cleanRules, degreeName, degreeSemis };
 })(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

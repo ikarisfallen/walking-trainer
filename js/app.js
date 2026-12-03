@@ -18,9 +18,9 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    drill: 'free', approach: 'either', judgeTiming: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
+    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 50, clickVolSet: true, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -39,9 +39,14 @@
       if (s && !s.clickMode) s.clickMode = s.clickEighths ? 'eighths' : 'beats';
       if (s) delete s.clickEighths;
       if (s && (s.listenTone === '7' || s.listenTone === '9')) s.listenTone = 'root'; // options since removed
-      // The metronome's default dropped from 100% to 50%. Settings saved before that still hold the old default:
-      // move those down once, and leave alone any volume chosen by hand since.
-      if (s && !s.clickVolSet) { if (s.clickVol === 100 || s.clickVol === undefined) s.clickVol = 50; s.clickVolSet = true; }
+      // The metronome's default dropped from 100% to 50%, then to 25%. Settings saved under an older default still
+      // hold it: move those down once, and leave alone any volume chosen by hand. clickVolSet says which default the
+      // saved settings were made under (missing: 100%, true: 50%, 2: 25%).
+      if (s && s.clickVolSet !== 2) {
+        const old = s.clickVolSet === true ? 50 : 100;
+        if (s.clickVol === old || s.clickVol === undefined) s.clickVol = 25;
+        s.clickVolSet = 2;
+      }
       if (s) return Object.assign(clone(DEFAULTS), s, { latency: Object.assign({}, DEFAULTS.latency, s.latency) });
     } catch (e) { /* fall through to defaults */ }
     return clone(DEFAULTS);
@@ -84,10 +89,20 @@
       $('song').append(o);
     }
     $('song').onchange = () => { settings.song = $('song').value; changed(true); };
-    RP.walking.DRILLS.forEach((d) => { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name; $('drill').append(o); });
-    Object.entries(RP.walking.APPROACH).forEach(([k, v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v; $('approach').append(o); });
-    $('drill').onchange = () => { settings.drill = $('drill').value; changed(false); };
-    $('approach').onchange = () => { settings.approach = $('approach').value; changed(false); };
+    // One dropdown per beat. Picking a drill fills them in; changing one changes what the next take is judged on.
+    for (let i = 0; i < 4; i++) {
+      const lab = document.createElement('label'), sel = document.createElement('select');
+      lab.textContent = 'Beat ' + (i + 1); sel.id = 'rule-' + i; sel.setAttribute('aria-label', 'Rule for beat ' + (i + 1));
+      RP.walking.RULES.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); });
+      sel.onchange = () => { settings.rules[i] = sel.value; changed(false); };
+      lab.append(sel); $('rule-row').append(lab);
+    }
+    $('drill').onchange = () => { settings.drill = $('drill').value; settings.rules = currentDrill().rules.slice(); nameTyped = false; changed(false); };
+    $('drill-name').oninput = () => { nameTyped = true; };
+    $('drill-save-new').onclick = saveDrillAsNew;
+    $('drill-update').onclick = updateDrill;
+    $('drill-reset').onclick = resetDrill;
+    $('drill-delete').onclick = deleteDrill;
     $('btn-random-song').onclick = () => {
       settings.song = SONGS[Math.floor(Math.random() * SONGS.length)].title;
       changed(true);
@@ -250,11 +265,63 @@
     if (regenerate) newPattern();
   }
 
+  // Drills: the built-in ones, with any name or rules saved over them, followed by the ones made here.
+  function allDrills() {
+    const edits = settings.drillEdits || {};
+    const built = RP.walking.DRILLS.map((d) => {
+      const e = edits[d.id];
+      return Object.assign({}, d, { builtin: true, edited: !!e }, e ? { name: e.name || d.name } : {}, e && !d.special ? { rules: RP.walking.cleanRules(e.rules) } : {});
+    });
+    return built.concat((settings.customDrills || []).map((d) => ({ id: d.id, name: d.name, rules: RP.walking.cleanRules(d.rules), custom: true })));
+  }
+  const currentDrill = () => { const list = allDrills(); return list.find((d) => d.id === settings.drill) || list[0]; };
+  const rulesChanged = (d) => !d.special && settings.rules.join() !== d.rules.join();
+  let nameTyped = false; // a name typed into the box is kept until a drill is picked or saved
+
+  function saveDrillAsNew() {
+    const names = allDrills().map((d) => d.name);
+    let name = $('drill-name').value.trim() || 'My drill';
+    if (names.includes(name)) { let k = 2; while (names.includes(`${name} (${k})`)) k++; name = `${name} (${k})`; }
+    const d = { id: 'c' + Date.now().toString(36), name, rules: settings.rules.slice() };
+    settings.customDrills.push(d); settings.drill = d.id; nameTyped = false;
+    changed(false); setStatus(`Saved “${name}” as a new drill.`);
+  }
+  function updateDrill() {
+    const d = currentDrill(), name = $('drill-name').value.trim() || d.name;
+    if (d.custom) { const c = settings.customDrills.find((x) => x.id === d.id); c.name = name; c.rules = settings.rules.slice(); }
+    else settings.drillEdits[d.id] = { name, rules: settings.rules.slice() };
+    nameTyped = false;
+    changed(false); setStatus(`Updated “${name}”.`);
+  }
+  function resetDrill() {
+    delete settings.drillEdits[currentDrill().id];
+    settings.rules = currentDrill().rules.slice(); nameTyped = false;
+    changed(false); setStatus('Put back as it came.');
+  }
+  function deleteDrill() {
+    const d = currentDrill();
+    if (!d.custom || !window.confirm(`Delete the drill “${d.name}”?`)) return;
+    settings.customDrills = settings.customDrills.filter((x) => x.id !== d.id);
+    settings.drill = 'free'; settings.rules = currentDrill().rules.slice(); nameTyped = false;
+    changed(false); setStatus('Drill deleted.');
+  }
+
   function syncDrill() {
-    const d = RP.walking.DRILLS.find((x) => x.id === settings.drill) || RP.walking.DRILLS[0];
-    settings.drill = d.id; $('drill').value = d.id; $('approach').value = RP.walking.APPROACH[settings.approach] ? settings.approach : 'either';
-    $('approach').classList.toggle('hidden', d.id !== 'approach');
-    $('drill-hint').textContent = d.hint + (settings.input === 'keys' ? ' Tapping has no pitch, so use the microphone or MIDI for this.' : '');
+    if (!Array.isArray(settings.customDrills)) settings.customDrills = [];
+    if (!settings.drillEdits || typeof settings.drillEdits !== 'object') settings.drillEdits = {};
+    const list = allDrills(), d = list.find((x) => x.id === settings.drill) || list[0];
+    settings.drill = d.id;
+    settings.rules = RP.walking.cleanRules(Array.isArray(settings.rules) && settings.rules.length === 4 ? settings.rules : d.rules);
+    const sel = $('drill'); sel.innerHTML = '';
+    list.forEach((x) => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; sel.append(o); });
+    sel.value = d.id;
+    for (let i = 0; i < 4; i++) { $('rule-' + i).value = settings.rules[i]; $('rule-' + i).disabled = !!d.special; }
+    if (!nameTyped) $('drill-name').value = d.name;
+    $('drill-delete').classList.toggle('hidden', !d.custom);
+    $('drill-reset').classList.toggle('hidden', !(d.builtin && d.edited));
+    $('drill-hint').textContent = (d.special ? d.hint : RP.walking.describe(settings.rules))
+      + (rulesChanged(d) ? ' These boxes differ from the saved drill: use Save as new or Update to keep them.' : '')
+      + (settings.input === 'keys' ? ' Tapping has no pitch, so use the microphone or MIDI for this.' : '');
   }
 
   function syncUI() {
@@ -424,11 +491,13 @@
 
   // The score scrolls inside its own box, which fills the window below what's
   // above it (and above the tap pad), so the controls stay put.
+  const deskMQ = window.matchMedia('(min-width: 1200px)'); // matches the stylesheet's desktop layout
   function fitScore() {
     const wrap = $('paper-wrap');
     const header = document.querySelector('.app-header').offsetHeight;
     document.documentElement.style.setProperty('--header-h', header + 'px'); // for the settings strip
-    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    // Side by side, the score is pinned under the header; in one column it sits wherever the page puts it.
+    const top = deskMQ.matches ? header + 20 : wrap.getBoundingClientRect().top + window.scrollY;
     const pad = $('tap-pad').classList.contains('hidden') ? 0 : $('tap-pad').offsetHeight + 12;
     wrap.style.maxHeight = Math.max(260, window.innerHeight - top - pad - 20) + 'px';
     wrap.style.scrollMarginTop = header + 8 + 'px';
@@ -762,7 +831,8 @@
         t: t + shift,
         end: ends[i].end + shift,
         faded: ends[i].faded,
-        midi: withPitch ? RP.analysis.pitchAt(cap.samples, cap.sr, t) : null,
+        // Read over the note and told apart from a string still ringing (see RP.analysis.pitchOver).
+        midi: withPitch ? ((RP.analysis.pitchOver(cap.samples, cap.sr, t, i + 1 < ons.length ? ons[i + 1] : undefined) || {}).midi ?? null) : null,
       }));
     } else {
       // Still held when the take stopped: it sounded until the end.
@@ -916,10 +986,11 @@
     if (!await pianoWait()) return;
     const take = lastTake;
     const pat = pattern;
-    // No count-in: your take with the chords and rhythm over it.
+    // No count-in: your take with the piano holding each chord under it. The piano does not play a note on every
+    // beat here (the rhythm app's pattern): that would sit on top of the bass line you are listening back to.
     startRun('review', {
       tempo: take.timing.tempo, swing: take.timing.swing, countIn: 0,
-      metronome: !!heard, patternAudio: !heard, backing: !heard,
+      metronome: !!heard, patternAudio: false, chordsAudio: !heard, backing: !heard,
       onStart: (r) => {
         const c = RP.audio.getCtx();
         const shift = r.timing.start - take.timing.start;
@@ -1026,7 +1097,8 @@
       checkLength: settings.judgeTiming && settings.checkLength, minHold: settings.minHold / 100,
     });
     Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
-    rep.walk = RP.walking.analyse(r.pat, rep.results, { drill: settings.drill, approach: settings.approach });
+    const dnow = currentDrill(); // judged on the four boxes as they stand, whether or not they have been saved
+    rep.walk = RP.walking.analyse(r.pat, rep.results, dnow.special ? { special: dnow.id, name: dnow.name } : { rules: settings.rules, name: dnow.name + (rulesChanged(dnow) ? ' (changed)' : '') });
     lastTake = rep;
     $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
     $('btn-heard').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
@@ -1059,7 +1131,7 @@
       };
       // The notehead shows the note you played and, in a drill, whether it followed the rule; the lane below keeps the timing colour.
       const wb = walkBeat.get(x.index), mk = rep.walk.marks[x.index], note = review.notes[x.index];
-      if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label }; note.tip += `, ${NOTE_NAMES[((wb.midi % 12) + 12) % 12]}${wb.label ? ' (' + wb.label + ')' : ''}`; }
+      if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label }; note.tip += `, ${NOTE_NAMES[((wb.midi % 12) + 12) % 12]}${wb.label ? ' (' + wb.label + ')' : ''}${Math.abs(wb.cents) > 25 ? ', ' + Math.abs(wb.cents) + ' cents ' + (wb.cents > 0 ? 'sharp' : 'flat') : ''}`; }
       note.headColor = mk ? (mk.ok ? MARK.hit : MARK.miss) : '#111';
       if (mk) note.tip += ' · ' + mk.why;
     }
@@ -1082,7 +1154,7 @@
       range: songMode && excerpt ? rangeText(excerpt.range, currentSong().bars.length) : `${pat.measures} bars`,
       tempo: rep.timing.tempo, swing: rep.timing.swing, notes: noteValues(), rests: settings.restPct, phrase: settings.phrase,
       input: rep.input, setup: setupKey(),
-      drill: settings.drill, drillOk: rep.walk && rep.walk.drill ? rep.walk.drill.ok : null, drillTotal: rep.walk && rep.walk.drill ? rep.walk.drill.total : null,
+      drill: settings.drill, drillName: rep.walk && rep.walk.drill ? rep.walk.drill.name : null, rules: (rep.walk && rep.walk.drill && rep.walk.drill.rules) || null, drillOk: rep.walk && rep.walk.drill ? rep.walk.drill.ok : null, drillTotal: rep.walk && rep.walk.drill ? rep.walk.drill.total : null,
       score: rep.score, hit: rep.hits + rep.near, total: rep.total, extras: rep.extras.length,
       mean: Math.round(rep.mean), sd: Math.round(rep.sd),
       beatSd: rep.onBeat ? Math.round(rep.onBeat.sd) : null,
@@ -1141,8 +1213,8 @@
       const d = w.drill, all = d.total && d.ok === d.total, by = new Map(w.beats.map((b) => [b.index, b]));
       h += `<p class="drill-line"><b>${esc(d.name)}</b>: <span class="${all ? 'ok' : 'no'}">${d.ok} of ${d.total} ${d.unit}</span> followed the rule.</p>`;
       const misses = Object.entries(w.marks).filter(([, m]) => !m.ok).map(([i, m]) => ({ b: by.get(+i), why: m.why }));
-      const seen = new Set(), shown = misses.filter((x) => { const k = d.id === 'fresh' ? x.b.measure : x.b.index; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
-      if (shown.length) h += '<ul>' + shown.map((x) => `<li>${d.id === 'fresh' ? 'Bar ' + RP.notation.barNumber(pat, x.b.measure) : where(x.b).replace(/^b/, 'B')}: ${esc(x.why)}.</li>`).join('') + '</ul>' + (misses.length > shown.length && d.id !== 'fresh' ? `<p class="muted">…and ${misses.length - shown.length} more. Red noteheads show them all; hover for the reason.</p>` : '');
+      const seen = new Set(), shown = misses.filter((x) => { const k = d.perBar ? x.b.measure : x.b.index; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+      if (shown.length) h += '<ul>' + shown.map((x) => `<li>${d.perBar ? 'Bar ' + RP.notation.barNumber(pat, x.b.measure) : where(x.b).replace(/^b/, 'B')}: ${esc(x.why)}.</li>`).join('') + '</ul>' + (misses.length > shown.length && d.id !== 'fresh' ? `<p class="muted">…and ${misses.length - shown.length} more. Red noteheads show them all; hover for the reason.</p>` : '');
     }
     const arr = Object.entries(f.arrivals).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ');
     h += '<h3>The line</h3><ul>'
@@ -1155,6 +1227,7 @@
       + (f.bars ? `<li>Bars that are only the arpeggio from the root: ${f.arpBars} of ${f.bars}. Bars repeating the one before: ${f.repeatBars}.</li>` : '')
       + (f.steps.total ? `<li>Moves by half or whole step: ${of(f.steps)}.</li>` : '')
       + (f.low !== null ? `<li>Range: ${name(f.low)} to ${name(f.high)} (written pitch).</li>` : '')
+      + (f.intonation.total >= 4 ? `<li>Intonation (not judged): ${Math.abs(f.intonation.centre) < 5 ? 'centred on pitch overall' : 'about ' + Math.abs(f.intonation.centre) + ' cents ' + (f.intonation.centre > 0 ? 'sharp' : 'flat') + ' overall, which is allowed for'}. ${f.intonation.wide} of ${f.intonation.total} notes were more than ${f.intonation.band} cents from there.</li>` : '')
       + '</ul><p class="muted">The notes on the staff are what the app heard. Check them against what you played before trusting any of this.</p>';
     return h;
   }
@@ -1276,6 +1349,7 @@
     if (wideMQ.matches) { draw(); drawProgress(); } // the score's width changed
   };
   wideMQ.addEventListener('change', syncDrawer);
+  deskMQ.addEventListener('change', () => draw()); // the score's column changed width
   syncDrawer();
 
   let resizeTimer = 0;
