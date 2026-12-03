@@ -1132,6 +1132,7 @@
       // The notehead shows the note you played and, in a drill, whether it followed the rule; the lane below keeps the timing colour.
       const wb = walkBeat.get(x.index), mk = rep.walk.marks[x.index], note = review.notes[x.index];
       if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label }; note.tip += `, ${NOTE_NAMES[((wb.midi % 12) + 12) % 12]}${wb.label ? ' (' + wb.label + ')' : ''}${Math.abs(wb.cents) > 25 ? ', ' + Math.abs(wb.cents) + ' cents ' + (wb.cents > 0 ? 'sharp' : 'flat') : ''}`; }
+      else if (x.status !== 'miss') note.tip += ', a note was played but its pitch could not be read';
       note.headColor = mk ? (mk.ok ? MARK.hit : MARK.miss) : '#111';
       if (mk) note.tip += ' · ' + mk.why;
     }

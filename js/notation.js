@@ -147,8 +147,13 @@
       const accState = {}; // accidentals already in force in this bar, by letter and octave
       const notes = bar.map((e) => {
         const pit = pitched && !e.rest ? review.pitch[e.tie ? e.index - 1 : e.index] : null;
+        const mk = review && review.notes[e.tie ? e.index - 1 : e.index]; // a tie wears its note's colour
+        const gone = pitched && !e.rest && mk && mk.missed; // nothing was played on this beat
         let sn;
-        if (pit) {
+        if (gone) {
+          // The beat went by with no note. The note itself is invisible and only holds the place; a tall red X is drawn over it below.
+          sn = new VF.StaveNote({ keys: ['d/3'], duration: e.vf + (e.dotted ? 'd' : ''), type: 'x', clef: 'bass', auto_stem: false, stem_direction: 1 });
+        } else if (pit) {
           const k = pitchKey(pit.midi, review.sharp), id = k.letter + k.oct;
           sn = new VF.StaveNote({ keys: [`${k.letter}${k.acc}/${k.oct}`], duration: e.vf + (e.dotted ? 'd' : ''), clef: 'bass', auto_stem: true });
           if (k.acc !== (accState[id] || '')) { sn.addModifier(new VF.Accidental(k.acc || 'n'), 0); accState[id] = k.acc; }
@@ -163,8 +168,8 @@
           });
         }
         if (e.dotted) VF.Dot.buildAndAttach([sn], { all: true });
-        const mk = review && review.notes[e.tie ? e.index - 1 : e.index]; // a tie wears its note's colour
-        if (mk) { const c = mk.headColor || mk.color; sn.setStyle({ fillStyle: c, strokeStyle: c }); }
+        if (gone) { sn.setStyle({ fillStyle: 'none', strokeStyle: 'none' }); sn.setStemStyle({ fillStyle: 'none', strokeStyle: 'none' }); sn.goneX = true; }
+        else if (mk) { const c = mk.headColor || mk.color; sn.setStyle({ fillStyle: c, strokeStyle: c }); }
         return sn;
       });
 
@@ -211,6 +216,14 @@
         const slot = (i) => (even ? i / bar.length : bar[i].pos / meter.units) * area;
         if (!lone) bar.forEach((e, i) => notes[i].getTickContext().setX(slot(i)));
         voice.draw(ctx, stave);
+        // Missed beats: a red X as wide as a notehead and about three noteheads tall, centred on the middle line.
+        notes.forEach((n) => {
+          if (!n.goneX) return;
+          const cx = n.getAbsoluteX() + HEAD_CENTRE, cy = stave.getYForLine(2), w = 6, h = 15;
+          ctx.save(); ctx.setStrokeStyle('#dc2626'); ctx.setLineWidth(2.6); ctx.setLineCap('round');
+          ctx.beginPath(); ctx.moveTo(cx - w, cy - h); ctx.lineTo(cx + w, cy + h); ctx.moveTo(cx + w, cy - h); ctx.lineTo(cx - w, cy + h); ctx.stroke();
+          ctx.restore();
+        });
         // Only after drawing do the notes know their stave, and so their page x.
         startX = lone ? stave.getNoteStartX() + 12 : notes[0].getAbsoluteX();
         if (even && !lone) {
