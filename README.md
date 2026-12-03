@@ -1,16 +1,40 @@
-# Rhythm Practice
+# Walking Trainer
 
-Sight-reading rhythm trainer in the spirit of SightReadingFactory's rhythm mode:
-it generates random **slash-notation** rhythms at the complexity you choose over
-the full form of a jazz standard (or random root symbols), then grades a take you
-play along to.
+Records you walking a bass line over the changes of a jazz standard, writes out the notes it heard, and judges
+them against the chords: five drills that are marked right or wrong, and a free-chorus report that only describes
+the line. It was branched from the Rhythm Practice app on 3 December 2026 and keeps that app's recording,
+latency calibration, note detection and timing report.
 
-No build step, no dependencies to install — static files plus `localStorage`.
+## What is different from Rhythm Practice
+
+- The written exercise is always a quarter note on every beat. The rhythm generator's options are hidden.
+- **Drill** (next to the song picker) chooses what is judged:
+  - *Free chorus*: nothing is marked; the report describes the line.
+  - *1 Half step into every chord*: the last beat before each new chord is a half step from the next note
+    (from above, from below, or either).
+  - *2 Chord tones on beats 1 and 3*.
+  - *3 Chromatic on 2 and 4*: beats 2 and 4 are each a half step from the note that follows.
+  - *4 Nearest target*: each new chord starts on its root, third or fifth, whichever is closest; no leaping
+    back to the root.
+  - *5 No 1-3-5-7 bars, no repeats*.
+- After a take the staff shows the notes it heard on a bass clef, with each note's degree in the chord under
+  it. In a drill, green noteheads followed the rule and red ones did not (hover for the reason). The lane under
+  the staff still shows timing.
+- Under the timing stats: the drill score, the first few misses, and "The line" (roots on new chords, how each
+  chord was reached, chord tones on strong beats, arpeggio and repeated bars, steps, range).
+- Pitch is written an octave above where the bass sounds, as bass parts are.
+- Tapping on the keyboard has no pitch, so drills need the microphone, a direct input or MIDI.
+
+`js/walking.js` holds the judging and has no audio or page code; `node tools/test-walking.js` checks it on
+lines whose verdicts are known. Nothing here has been tried with a real bass yet.
+
+The rest of this file is the Rhythm Practice manual, which still describes recording, calibration, the
+metronome and the timing report. Its sections on rhythm levels and note values no longer apply.
 
 ## Run it
 
 ```bash
-python -m http.server 4180   # then open http://localhost:4180
+python -m http.server 4181   # then open http://localhost:4181
 ```
 
 Use the local server rather than opening `index.html` directly: the piano
@@ -19,7 +43,7 @@ and some browsers only allow the microphone / MIDI on `localhost` or https.
 
 ## Using it
 
-The **Pattern & recording** settings fold away. In a wide window they're a
+The **Settings** (Score, Pattern, Root notes, Recording) fold away. In a wide window they're a
 drawer on the left, closed to a thin strip until you open it; in a narrow one
 they fold out at the bottom, under Progress. Each remembers whether you left
 it open. The Progress card always sits below the score.
@@ -32,7 +56,7 @@ it open. The Progress card always sits below the score.
    held note, and each note plays (and is checked against) the chord sounding
    when it starts. Beat 1 is no more likely to have a new note than any other
    beat: it rests more often, and in Random a note can tie over the barline.
-   **Bars** (next to the song picker) sets how much to play: *Whole form*, or
+   **Bars** (in the Score section of the settings) sets how much to play: *Whole form*, or
    4–32 bars. An excerpt starts on a random phrase — bar 1, 5, 9, 13… (1, 4,
    7… in 3/4) — and wraps to the top of the form if it runs past the end; the
    header says which bars (e.g. "Bars 13–16, then 1–4 of 16") and the sheet
@@ -54,20 +78,26 @@ it open. The Progress card always sits below the score.
    Lines of music hold 4, 2 or 1 bars so phrases stay together. A line with
    fewer than 4 bars (before a new section, or at the end) keeps its bars the
    usual width and ends early rather than stretching across the page.
-3. **Practice on → Random** — random bars instead of a song: choose the bar
-   count (2–32, with **Bars** at the top), time signature, which of the 12 roots can appear (default just C) and
+3. **Practice on → Exercises** — generated bars instead of a song: choose the bar
+   count (2–32, with **Bars** in the Score section), time signature, which of the 12 roots can appear (default just C) and
    the max root changes per bar.
 4. **Listen** (L) — count-in, metronome, the current chord held quietly in the
-   background (root low, 3rd/5th/7th above), and the chord's root an octave up on
-   every slash, with a cursor following along. The score scrolls inside its own
+   background (root low, 3rd/5th/7th above), and a note of the chord on every
+   slash, with a cursor following along. **Listen plays** (Settings → Metronome
+   & feel) picks that note: **Root** (default), **3rd**, **5th**, or **Triads**
+   (a random root, 3rd or 5th on each note, the same line every time until a
+   new rhythm), kept in the octave E3–E♭4. It also applies to *Hear the
+   pattern during take* and to **Play back take**. Exercises have roots only,
+   so they use a major triad. The score scrolls inside its own
    white box (the controls stay where they are), and only when it's too tall
    to fit: then, during Listen and Record, it keeps the line you're on at the
    top so the lines after it are in view.
 5. **Record** (R) — count-in, then play along. With **Random song** ticked
    (next to Record), each Record first picks a random song and writes a new
    rhythm on it; with **New rhythm** ticked, it writes a new rhythm on the same
-   song (or a new random pattern). So you can keep pressing Record for fresh
-   sight-reading. Input can be:
+   song (or a new exercise). So you can keep pressing Record for fresh
+   sight-reading. **Try again** (T) records the same pattern again, whatever
+   those boxes say. Input can be:
    - **Audio** — pick a mic or USB device (such as a Mustang Micro) under *Audio
      input*, then Calibrate; each input keeps its own latency. Onset detection finds your notes; with *Check root pitch*
      on, each note's pitch class is compared with the current root (works for
@@ -111,18 +141,20 @@ The **beat light** in the header flashes on every beat (red on beat 1) during
 the count-in and the whole take, whether or not the metronome is audible —
 handy with *Metronome during take* off to keep the click out of the mic.
 
-Tick **8ths** next to it to click every "&" too (softer and lower than the
-beat), for Listen and Record including the count-in; Calibrate always clicks
-beats only. The **Click** slider in the header sets the metronome volume (0–200%, 100% is
+**Clicks** (Settings → Metronome & feel) picks what the metronome plays, for
+Listen and Record: **Beats** (every beat), **8ths** (every "&" too, softer and
+lower than the beat, including the count-in), or **2 & 4** (only the even beats,
+like a jazz hi-hat; the count-in still clicks every beat so you can find 1, and
+the beat light keeps flashing every beat). Calibrate always clicks beats only. The **Click** slider (Settings → Metronome & feel) sets the metronome volume (0–200%, 100% is
 the normal level). It applies right away, even mid-take, and is remembered.
 
-**View** (next to Bars) picks the notation: *Rhythm on the stave* (default)
+**View** (Score section) picks the notation: *Rhythm on the stave* (default)
 writes the rhythm as slash noteheads on the stave itself; *Slashes, rhythm
 above* shows beat slashes on the stave like a chord chart, with the rhythm in
 small notation between the stave and the chord symbols, each note over the
 slash or gap where it falls.
 
-**Show count** (on by default, next to Bars) writes the count under each bar
+**Show count** (on by default, Score section) writes the count under each bar
 (1 & 2 & 3 & 4 &, or 1 2 3 4 5 6 in 6/8), right under the notes that fall on it.
 A circle around part of the count shows how long each note lasts; rests have no
 circle. With the count shown, notes are spaced in proportion to time so they
@@ -131,7 +163,7 @@ printed music, so the spacing no longer hints at how long each note is.
 (The chart view always spaces the small rhythm by time, to keep it over the
 slashes.)
 
-**Feel** (in the header) sets where the "&" of each beat falls: *Straight*
+**Feel** (Settings → Metronome & feel) sets where the "&" of each beat falls: *Straight*
 (halfway), *Light swing* (58% of the beat), *Medium swing* (62%) or *Triplet
 swing* (67%, the third triplet). Listen, the 8ths click and grading all follow
 it, so a swung "&" counts as on time. The eighths are still written straight, as
@@ -156,7 +188,7 @@ on (rests 0% for continuous lines, 20–35% for broken ones), pick a Feel, 8 or
 16 bars, and watch *Spread on the &s* come down over the weeks before raising
 the tempo.
 
-**Show cursor** (on by default, next to Show count) highlights each note as
+**Show cursor** (on by default, Score section) highlights each note as
 it's played during Listen and Record. Turn it off to keep your place yourself,
 as in a real reading; the score still scrolls line by line.
 

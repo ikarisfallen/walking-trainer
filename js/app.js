@@ -4,7 +4,7 @@
 
   const $ = (id) => document.getElementById(id);
   const { NOTE_NAMES, LEVELS, METERS } = RP.rhythm;
-  const STORE = 'rhythm-practice:v2';
+  const STORE = 'walking-trainer:v1';
   const SONGS = window.RP_SONGS || [];
   const MARK = { hit: '#16a34a', early: '#2563eb', late: '#ea580c', miss: '#dc2626', length: '#9333ea' };
   const TEMPOS = [60, 80, 100, 120];
@@ -18,9 +18,9 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    level: 2, meter: '4/4', measures: 4, songBars: 0, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
+    drill: 'free', approach: 'either', level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickEighths: false, recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 100, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -28,18 +28,27 @@
       let s = JSON.parse(localStorage.getItem(STORE));
       if (!s) {
         // v1 settings carried dotted notes from the level presets; start them off.
-        s = JSON.parse(localStorage.getItem('rhythm-practice:v1'));
+        s = null; // a separate app from the rhythm trainer: nothing to carry over
         if (s) s.dotted = false;
       }
       if (s && s.callResponse === false && !s.phrase) s.phrase = 'random'; // the old checkbox, left off
       if (s) delete s.callResponse;
       // The chart view was the default for a while; unless it was picked by hand, go back to the stave.
       if (s && !s.viewPicked) s.view = 'staff';
+      // The old 8ths checkbox became a click mode.
+      if (s && !s.clickMode) s.clickMode = s.clickEighths ? 'eighths' : 'beats';
+      if (s) delete s.clickEighths;
+      if (s && (s.listenTone === '7' || s.listenTone === '9')) s.listenTone = 'root'; // options since removed
       if (s) return Object.assign(clone(DEFAULTS), s, { latency: Object.assign({}, DEFAULTS.latency, s.latency) });
     } catch (e) { /* fall through to defaults */ }
     return clone(DEFAULTS);
   }
   const settings = load();
+  // Walking is always over a song's changes, with the pitch of every note heard.
+  settings.source = 'song'; settings.checkPitch = true; settings.countDots = false;
+  // The written exercise is fixed: a quarter note on every beat. What is judged is which notes you choose.
+  const WALK = { durations: { w: false, h: false, q: true, 8: false, 16: false }, dotted: false, triplets: false, syncopation: false, restPct: 0, phrase: 'loop' }; // 'loop' is the one phrase shape that never ties over a barline
+  const walkSettings = () => Object.assign({}, settings, WALK);
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* private mode */ } };
 
   let pattern = null;
@@ -72,6 +81,10 @@
       $('song').append(o);
     }
     $('song').onchange = () => { settings.song = $('song').value; changed(true); };
+    RP.walking.DRILLS.forEach((d) => { const o = document.createElement('option'); o.value = d.id; o.textContent = d.name; $('drill').append(o); });
+    Object.entries(RP.walking.APPROACH).forEach(([k, v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v; $('approach').append(o); });
+    $('drill').onchange = () => { settings.drill = $('drill').value; changed(false); };
+    $('approach').onchange = () => { settings.approach = $('approach').value; changed(false); };
     $('btn-random-song').onclick = () => {
       settings.song = SONGS[Math.floor(Math.random() * SONGS.length)].title;
       changed(true);
@@ -150,7 +163,12 @@
     $('count-dots').onchange = () => { settings.countDots = $('count-dots').checked; changed(false); draw(); };
     $('show-cursor').onchange = () => { settings.showCursor = $('show-cursor').checked; changed(false); if (!settings.showCursor) $('cursor').classList.add('hidden'); };
     $('click-vol').oninput = () => { settings.clickVol = +$('click-vol').value; changed(false); };
-    $('click-eighths').onchange = () => { settings.clickEighths = $('click-eighths').checked; changed(false); };
+    $('click-mode').querySelectorAll('button').forEach((b) => {
+      b.onclick = () => { settings.clickMode = b.dataset.v; changed(false); };
+    });
+    $('listen-tone').querySelectorAll('button').forEach((b) => {
+      b.onclick = () => { settings.listenTone = b.dataset.v; changed(false); };
+    });
     $('rec-new-song').onchange = () => { settings.recNewSong = $('rec-new-song').checked; changed(false); };
     $('rec-new-rhythm').onchange = () => { settings.recNewRhythm = $('rec-new-rhythm').checked; changed(false); };
     $('swing').onchange = () => { settings.swing = +$('swing').value; changed(false); drawProgress(); };
@@ -197,7 +215,8 @@
 
     $('btn-new').onclick = newPattern;
     $('btn-listen').onclick = listen;
-    $('btn-record').onclick = record;
+    $('btn-record').onclick = () => record(false);
+    $('btn-again').onclick = () => record(true);
     $('btn-stop').onclick = stop;
     $('btn-calibrate').onclick = () => calibrate(false);
     $('btn-loopback').onclick = () => calibrate(true);
@@ -225,7 +244,15 @@
     if (regenerate) newPattern();
   }
 
+  function syncDrill() {
+    const d = RP.walking.DRILLS.find((x) => x.id === settings.drill) || RP.walking.DRILLS[0];
+    settings.drill = d.id; $('drill').value = d.id; $('approach').value = RP.walking.APPROACH[settings.approach] ? settings.approach : 'either';
+    $('approach').classList.toggle('hidden', d.id !== 'approach');
+    $('drill-hint').textContent = d.hint + (settings.input === 'keys' ? ' Tapping has no pitch, so use the microphone or MIDI for this.' : '');
+  }
+
   function syncUI() {
+    syncDrill();
     const songMode = settings.source === 'song' && SONGS.length > 0;
     $('sources').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === (songMode ? 'song' : 'random')));
     $('song-field').classList.toggle('hidden', !songMode);
@@ -260,7 +287,8 @@
     $('show-cursor').checked = settings.showCursor;
     $('view').value = settings.view;
     $('click-vol').value = settings.clickVol;
-    $('click-eighths').checked = settings.clickEighths;
+    $('click-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.clickMode));
+    $('listen-tone').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.listenTone));
     $('rec-new-song').checked = settings.recNewSong;
     $('rec-new-rhythm').checked = settings.recNewRhythm;
     $('rec-new-song-label').classList.toggle('hidden', !songMode);
@@ -316,7 +344,7 @@
     const songMode = settings.source === 'song' && SONGS.length > 0;
     try {
       excerpt = songMode ? songExcerpt(currentSong()) : null;
-      pattern = songMode ? RP.rhythm.generateFromSong(excerpt.song, settings) : RP.rhythm.generate(settings);
+      pattern = songMode ? RP.rhythm.generateFromSong(excerpt.song, walkSettings()) : RP.rhythm.generate(walkSettings());
     } catch (err) {
       setStatus(err.message, true);
       return;
@@ -325,7 +353,7 @@
     takes = [];
     lastTake = null;
     $('take-bar').classList.add('hidden');
-    setStatus('Press Listen (L) to hear it, or Record (R) to play along.');
+    setStatus('Press Listen (L) to hear the changes, or Record (R) and walk through them.');
     const head = $('song-head');
     head.classList.toggle('hidden', !songMode);
     if (songMode) {
@@ -415,12 +443,17 @@
       const u = e.start + RP.rhythm.soundUnits(pat, e);
       return e.triplet ? start + u * spu : at(u);
     };
-    // opts.eighths: also click every "&" (quieter), not just the beats. 6/8 already clicks eighths.
-    const step = opts.eighths && !m.compound ? 2 : m.click;
+    // opts.clickMode: 'beats'; 'eighths' also clicks every "&" (quieter; 6/8
+    // already clicks eighths); 'backbeat' clicks only beats 2 and 4 (every
+    // even beat), like a jazz hi-hat, once the count-in is over.
+    const mode = opts.clickMode || 'beats';
+    const step = mode === 'eighths' && !m.compound ? 2 : m.click;
+    const countUnits = opts.countIn * m.units;
     const clicks = [];
     for (let u = 0; t0 + sw(u) * spu < clicksUntil - 1e-6; u += step) {
       const inBar = u % m.units;
-      const level = inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0;
+      if (mode === 'backbeat' && u >= countUnits && (inBar % m.beat !== 0 || Math.floor(inBar / m.beat) % 2 === 0)) continue;
+      const level = mode === 'backbeat' && u >= countUnits ? 1 : inBar === 0 ? 2 : inBar % m.beat === 0 ? 1 : 0;
       RP.audio.click(audio.out, t0 + sw(u) * spu, level);
       clicks.push({ t: t0 + sw(u) * spu, level });
     }
@@ -438,13 +471,31 @@
         RP.audio.tone(piano, bass(c.root), from, dur, 0.1);
         for (const iv of c.tones || []) RP.audio.tone(piano, 55 + ((c.root + iv - 7 + 24) % 12), from, dur, 0.05);
       });
-      // The rhythm itself: the root an octave above the bass, on every slash.
+      // The rhythm itself, on every slash: the chord tone picked under "Listen
+      // plays" (the root by default), in the octave E3–E♭4.
       if (opts.patternAudio) for (const e of notes) {
-        RP.audio.tone(piano, bass(e.root) + 12, noteAt(e), (noteEnd(e) - noteAt(e)) * 0.9, 0.32);
+        const pc = e.root + chordTone(e, settings.listenTone);
+        RP.audio.tone(piano, 52 + ((pc - 4 + 24) % 12), noteAt(e), (noteEnd(e) - noteAt(e)) * 0.9, 0.32);
       }
     }
     const unitAt = (t) => RP.rhythm.unswingUnits((t - start) / spu, m, swing); // time → written position
     return { t0, start, end, spu, tempo, swing, countIn: opts.countIn, noteAt, noteEnd, unitAt, clicks };
+  }
+
+  // Semitones above the root for the chord tone to play on a note. Songs give
+  // each chord its 3rd and 5th; exercises have roots only, so they use a major
+  // triad.
+  function chordTone(e, which) {
+    // Triads: a random 1, 3 or 5 for each note, picked once per pattern so
+    // Listen, the take and its playback all play the same line.
+    if (which === 'triad') {
+      if (!e.triadPick) e.triadPick = ['root', '3', '5'][Math.floor(Math.random() * 3)];
+      which = e.triadPick;
+    }
+    const t = e.tones || [];
+    if (which === '3') return t.length ? t[0] : 4;
+    if (which === '5') return t.length > 1 ? t[1] : 7;
+    return 0;
   }
 
   function startRun(mode, opts, pat) {
@@ -546,7 +597,7 @@
     const ok = await RP.audio.pianoReady();
     if (token !== startToken) return false;
     if (!ok) {
-      setStatus('The piano samples couldn’t load, so there’s no piano sound. Open the app through its local server: http://localhost:4180', true);
+      setStatus('The piano samples couldn’t load, so there’s no piano sound. Open the app through its local server: http://localhost:4181', true);
     }
     pianoProblem = !ok;
     return true;
@@ -738,15 +789,19 @@
     if (!await pianoWait()) return;
     if (!pianoProblem) setStatus('Listening…');
     startRun('listen', {
-      tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn, metronome: true, patternAudio: true, eighths: settings.clickEighths,
+      tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn, metronome: true, patternAudio: true, clickMode: settings.clickMode,
     }, pattern);
   }
 
-  async function record() {
+  // again: Try again, the same pattern whatever the Random song and New rhythm
+  // boxes say.
+  async function record(again) {
     // Record can start something new: a random song (with a new rhythm), or a
     // new rhythm on the same song, so you can keep pressing Record.
     const songMode = settings.source === 'song' && SONGS.length > 1;
-    if (settings.recNewSong && songMode) {
+    if (again === true) {
+      // keep the pattern
+    } else if (settings.recNewSong && songMode) {
       const others = SONGS.filter((x) => x.title !== settings.song);
       settings.song = others[Math.floor(Math.random() * others.length)].title;
       save();
@@ -770,7 +825,7 @@
     if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — tap along after the count-in…' : 'Recording — play along after the count-in…');
     startRun('record', {
       tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn,
-      metronome: settings.metronome, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, eighths: settings.clickEighths, onStart: beginCapture,
+      metronome: settings.metronome, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, clickMode: settings.clickMode, onStart: beginCapture,
     }, pattern);
   }
 
@@ -948,8 +1003,8 @@
   /* ---------------- report ---------------- */
 
   function analyzeTake(r) {
-    const checkPitch = settings.checkPitch && r.input !== 'keys';
-    const played = collectPlayed(r, true, checkPitch);
+    const checkPitch = false; // the rhythm app's root check; here the line is judged by RP.walking
+    const played = collectPlayed(r, true, r.input !== 'keys');
     if (r.input === 'mic' && !played.length) {
       setStatus('Didn’t hear any notes — check the mic (watch the level meter) or raise mic sensitivity.', true);
     } else {
@@ -961,6 +1016,7 @@
       checkLength: settings.checkLength, minHold: settings.minHold / 100,
     });
     Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
+    rep.walk = RP.walking.analyse(r.pat, rep.results, { drill: settings.drill, approach: settings.approach });
     lastTake = rep;
     $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
     $('btn-heard').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
@@ -969,7 +1025,8 @@
     takes.push(rep.score);
     logTake(rep, r.pat);
 
-    review = { notes: {}, extras: [] };
+    const walkBeat = new Map(rep.walk.beats.map((b) => [b.index, b]));
+    review = { notes: {}, extras: [], pitch: {}, sharp: /^(G|D|A|E|B|F♯|F#|C♯|C#)(?![♭b])/.test(currentSong().key || '') };
     const toU = (t) => tm.unitAt(t); // swung times drawn at their written place
     for (const x of rep.results) {
       const e = r.pat.events[x.index];
@@ -990,6 +1047,11 @@
         rootWrong: x.rootOk === false,
         tip: tip.join(': ').replace(': ', ' — ').replace(/: /g, ', '),
       };
+      // The notehead shows the note you played and, in a drill, whether it followed the rule; the lane below keeps the timing colour.
+      const wb = walkBeat.get(x.index), mk = rep.walk.marks[x.index], note = review.notes[x.index];
+      if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label }; note.tip += `, ${NOTE_NAMES[((wb.midi % 12) + 12) % 12]}${wb.label ? ' (' + wb.label + ')' : ''}`; }
+      note.headColor = mk ? (mk.ok ? MARK.hit : MARK.miss) : '#111';
+      if (mk) note.tip += ' · ' + mk.why;
     }
     review.extras = rep.extras.map((p) => ({ u0: toU(p.t), u1: toU(p.end === null || p.end === undefined ? p.t + 0.1 : p.end) }));
     draw();
@@ -1006,10 +1068,11 @@
     const songMode = settings.source === 'song' && SONGS.length > 0;
     RP.progress.add({
       t: Date.now(),
-      song: songMode ? settings.song : 'Random',
+      song: songMode ? settings.song : 'Exercise',
       range: songMode && excerpt ? rangeText(excerpt.range, currentSong().bars.length) : `${pat.measures} bars`,
       tempo: rep.timing.tempo, swing: rep.timing.swing, notes: noteValues(), rests: settings.restPct, phrase: settings.phrase,
       input: rep.input, setup: setupKey(),
+      drill: settings.drill, drillOk: rep.walk && rep.walk.drill ? rep.walk.drill.ok : null, drillTotal: rep.walk && rep.walk.drill ? rep.walk.drill.total : null,
       score: rep.score, hit: rep.hits + rep.near, total: rep.total, extras: rep.extras.length,
       mean: Math.round(rep.mean), sd: Math.round(rep.sd),
       beatSd: rep.onBeat ? Math.round(rep.onBeat.sd) : null,
@@ -1056,13 +1119,45 @@
     };
   }
 
+  // The drill result and the description of the line, under the timing stats.
+  function walkHtml(rep) {
+    const w = rep.walk; if (!w) return '';
+    const f = w.free, pat = rep.pat, esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    if (!f.heard) return '<p class="muted">No pitches were heard, so the line could not be judged. ' + (rep.input === 'keys' ? 'Tapping has no pitch: use the microphone or MIDI.' : 'Check the input and the level meter.') + '</p>';
+    const of = (c) => `${c.ok} of ${c.total}`, name = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+    const where = (b) => `bar ${RP.notation.barNumber(pat, b.measure)}, beat ${b.pos + 1}`;
+    let h = '';
+    if (w.drill) {
+      const d = w.drill, all = d.total && d.ok === d.total, by = new Map(w.beats.map((b) => [b.index, b]));
+      h += `<p class="drill-line"><b>${esc(d.name)}</b>: <span class="${all ? 'ok' : 'no'}">${d.ok} of ${d.total} ${d.unit}</span> followed the rule.</p>`;
+      const misses = Object.entries(w.marks).filter(([, m]) => !m.ok).map(([i, m]) => ({ b: by.get(+i), why: m.why }));
+      const seen = new Set(), shown = misses.filter((x) => { const k = d.id === 'fresh' ? x.b.measure : x.b.index; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+      if (shown.length) h += '<ul>' + shown.map((x) => `<li>${d.id === 'fresh' ? 'Bar ' + RP.notation.barNumber(pat, x.b.measure) : where(x.b).replace(/^b/, 'B')}: ${esc(x.why)}.</li>`).join('') + '</ul>' + (misses.length > shown.length && d.id !== 'fresh' ? `<p class="muted">…and ${misses.length - shown.length} more. Red noteheads show them all; hover for the reason.</p>` : '');
+    }
+    const arr = Object.entries(f.arrivals).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ');
+    h += '<h3>The line</h3><ul>'
+      + `<li>Heard a pitch on ${f.heard} of ${f.beats} beats.</li>`
+      + (f.rootOnChange.total ? `<li>Root on beat 1 of a new chord: ${of(f.rootOnChange)}.</li>` : '')
+      + (arr ? `<li>How each new chord was reached: ${esc(arr)}.</li>` : '')
+      + (f.leapToRoot ? `<li>Leaps back to the root: ${f.leapToRoot}.</li>` : '')
+      + `<li>Chord tone on beats 1 and 3: ${of(f.strongChordTone)}.</li>`
+      + `<li>Beats 2 and 4 a half step from the next note: ${of(f.weakHalfStep)}.</li>`
+      + (f.bars ? `<li>Bars that are only the arpeggio from the root: ${f.arpBars} of ${f.bars}. Bars repeating the one before: ${f.repeatBars}.</li>` : '')
+      + (f.steps.total ? `<li>Moves by half or whole step: ${of(f.steps)}.</li>` : '')
+      + (f.low !== null ? `<li>Range: ${name(f.low)} to ${name(f.high)} (written pitch).</li>` : '')
+      + '</ul><p class="muted">The notes on the staff are what the app heard. Check them against what you played before trusting any of this.</p>';
+    return h;
+  }
+
   const fmtMs = (ms) => (ms > 0 ? '+' : ms < 0 ? '−' : '') + Math.abs(Math.round(ms));
 
   function showReport(rep) {
     $('take-bar').classList.remove('hidden');
     fitScore();
+    const dr = rep.walk && rep.walk.drill;
     const stats = [
-      ['Score', rep.score + '%', true],
+      ...(dr ? [['Drill', `${dr.ok}/${dr.total}`, true]] : []),
+      ['Time', rep.score + '%', !dr],
       ['Hit', `${rep.hits + rep.near}/${rep.total}`],
       ['On time', rep.hits],
       ['Early/late', rep.near],
@@ -1083,7 +1178,7 @@
       .join('');
 
     const tips = [];
-    if (rep.total && rep.hits === rep.total && !rep.extras.length && !rep.short && !rep.long) tips.push('Clean take — every note on time. Try a faster tempo or the next level.');
+    if (rep.total && rep.hits === rep.total && !rep.extras.length && !rep.short && !rep.long) tips.push('Every note on time. Try a faster tempo.');
     const timed = rep.hits + rep.near;
     if (timed >= 3 && Math.abs(rep.mean) > Math.max(15, settings.tolMs * 0.4)) {
       tips.push(`On average you were ${Math.round(Math.abs(rep.mean))} ms ${rep.mean > 0 ? 'behind' : 'ahead of'} the beat.`);
@@ -1115,6 +1210,7 @@
     if (rep.extras.length) tips.push(`${rep.extras.length} extra note${rep.extras.length > 1 ? 's' : ''} — watch the rests.`);
     if (rep.rootsChecked && rep.rootsRight < rep.rootsChecked) tips.push(`Wrong root on ${rep.rootsChecked - rep.rootsRight} note${rep.rootsChecked - rep.rootsRight > 1 ? 's' : ''}.`);
     $('insight').textContent = tips.join(' ');
+    $('walk-report').innerHTML = walkHtml(rep);
 
     const best = Math.max(...takes);
     $('takes').innerHTML = 'Takes: ' + takes
@@ -1136,7 +1232,8 @@
     const k = ev.key.toLowerCase();
     if (k === 'n') newPattern();
     else if (k === 'l') listen();
-    else if (k === 'r') record();
+    else if (k === 'r') record(false);
+    else if (k === 't') record(true);
     else if (k === 'escape') stop();
     else if (k === ' ') { if (run) stop(); else listen(); }
     else return;
@@ -1152,7 +1249,7 @@
     const open = wideMQ.matches ? settings.drawerOpen : settings.panelOpen;
     $('settings').classList.toggle('open', !!open);
     $('drawer-toggle').setAttribute('aria-expanded', String(!!open));
-    $('drawer-toggle').title = open ? 'Hide the pattern and recording settings' : 'Show the pattern and recording settings';
+    $('drawer-toggle').title = open ? 'Hide the settings' : 'Show the settings';
   }
   $('drawer-toggle').onclick = () => {
     if (wideMQ.matches) settings.drawerOpen = !settings.drawerOpen;

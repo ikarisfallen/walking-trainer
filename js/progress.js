@@ -3,7 +3,7 @@
 // timing tighten over days and weeks.
 (function (RP) {
   'use strict';
-  const STORE = 'rhythm-practice:log';
+  const STORE = 'walking-trainer:log';
   const MAX = 5000;
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const FEELS = { 0.5: 'Straight', 0.58: 'Light swing', 0.62: 'Medium swing', 0.667: 'Triplet swing' };

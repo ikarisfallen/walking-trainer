@@ -298,7 +298,7 @@
         else len = 'ok';
       }
       results.push({
-        index: ex.index, status, off, offbeat: !!ex.offbeat, root: ex.root, playedPc: pc, len, held, playedEnd: end,
+        index: ex.index, status, off, offbeat: !!ex.offbeat, root: ex.root, playedPc: pc, playedMidi: midi === null || midi === undefined ? null : midi, len, held, playedEnd: end,
         rootOk: !opts.checkPitch || ex.root === null || pc === null ? null : pc === ex.root,
       });
     }

@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rhythm Practice</title>
-  <link rel="stylesheet" href="styles.css?v=1794490320">
+  <title>Walking Trainer</title>
+  <link rel="stylesheet" href="styles.css?v=1794499596">
 </head>
 <body>
   <header class="app-header">
-    <h1>Rhythm Practice</h1>
+    <h1>Walking Trainer</h1>
     <div class="transport">
       <button id="btn-new" class="btn" title="New pattern (N)">⟳ New</button>
       <button id="btn-listen" class="btn" title="Listen (L)">▶ Listen</button>
       <button id="btn-record" class="btn btn-rec" title="Record a take (R)">● Record</button>
+      <button id="btn-again" class="btn" title="Record the same pattern again, ignoring Random song and New rhythm (T)">↻ Try again</button>
       <div class="rec-opts">
         <label class="click-eighths" id="rec-new-song-label" title="Each Record picks a random song and writes a new rhythm on it"><input type="checkbox" id="rec-new-song"> Random song</label>
-        <label class="click-eighths" title="Each Record writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
+        <label class="click-eighths hidden" title="Each Record writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
       </div>
       <button id="btn-stop" class="btn" title="Stop (Esc)" disabled>■ Stop</button>
     </div>
@@ -33,30 +34,63 @@
       </div>
       <input id="tempo" type="number" min="30" max="240" step="1" aria-label="Custom tempo" disabled>
     </div>
-    <div class="tempo-box" title="Metronome volume: 100% is the normal level">
-      <label for="click-vol">Click</label>
-      <input id="click-vol" type="range" min="0" max="200" step="5">
-      <output id="click-vol-out" for="click-vol"></output>
-      <label class="click-eighths" title="Also click every &amp; (quieter), not just the beats"><input type="checkbox" id="click-eighths"> 8ths</label>
-    </div>
-    <div class="tempo-box" title="Where the &amp; of each beat falls: halfway (straight) or later (swung). Listen, the 8ths click and grading all follow it. Eighths are still written straight, as in jazz charts.">
-      <label for="swing">Feel</label>
-      <select id="swing">
-        <option value="0.5">Straight</option>
-        <option value="0.58">Light swing</option>
-        <option value="0.62">Medium swing</option>
-        <option value="0.667">Triplet swing</option>
-      </select>
-    </div>
   </header>
 
   <div class="layout">
     <aside class="settings" id="settings">
       <button class="drawer-toggle" id="drawer-toggle" aria-expanded="false" aria-controls="settings-body">
-        <span class="dt-icon" aria-hidden="true">⚙</span><span class="dt-label">Pattern &amp; recording</span><span class="dt-caret" aria-hidden="true"></span>
+        <span class="dt-icon" aria-hidden="true">⚙</span><span class="dt-label">Settings</span><span class="dt-caret" aria-hidden="true"></span>
       </button>
       <div class="settings-body" id="settings-body">
       <section class="card">
+        <h2>Score</h2>
+        <div class="score-opts">
+          <label class="bars-pick">Bars <select id="measures"></select></label>
+          <label class="bars-pick">View <select id="view">
+          <option value="staff">Rhythm on the stave</option>
+          <option value="chart">Slashes, rhythm above</option>
+        </select></label>
+          <label class="bars-pick" title="Under each bar: the count (1 &amp; 2 &amp; …), with a circle around the part of the count each note lasts"><input type="checkbox" id="count-dots"> Show count</label>
+          <label class="bars-pick" title="Highlight each note as it's played during Listen and Record. Off: you keep your own place (the score still scrolls)"><input type="checkbox" id="show-cursor"> Show cursor</label>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Metronome &amp; feel</h2>
+        <div class="metro-opts">
+          <div class="tempo-box" title="Metronome volume: 100% is the normal level">
+            <label for="click-vol">Click</label>
+            <input id="click-vol" type="range" min="0" max="200" step="5">
+            <output id="click-vol-out" for="click-vol"></output>
+          </div>
+          <div class="tempo-box">
+            <span>Clicks</span>
+            <div class="seg" id="click-mode" aria-label="Metronome clicks">
+              <button data-v="beats" title="Every beat">Beats</button>
+              <button data-v="eighths" title="Every beat and every &amp; (quieter)">8ths</button>
+              <button data-v="backbeat" title="Only beats 2 and 4, like a jazz hi-hat (the count-in still clicks every beat)">2 &amp; 4</button>
+            </div>
+          </div>
+          <div class="tempo-box" title="Which note of the chord the rhythm is played on, in Listen, Hear the pattern during take, and Play back take">
+            <span>Listen plays</span>
+            <div class="seg" id="listen-tone" aria-label="Note Listen plays">
+              <button data-v="root">Root</button>
+              <button data-v="3">3rd</button>
+              <button data-v="5">5th</button>
+              <button data-v="triad" title="A random root, 3rd or 5th on each note (the same line each time you Listen, until a new rhythm)">Triads</button>
+            </div>
+          </div>
+          <div class="tempo-box" title="Where the &amp; of each beat falls: halfway (straight) or later (swung). Listen, the 8ths click and grading all follow it. Eighths are still written straight, as in jazz charts.">
+            <label for="swing">Feel</label>
+            <select id="swing">
+              <option value="0.5">Straight</option>
+              <option value="0.58">Light swing</option>
+              <option value="0.62">Medium swing</option>
+              <option value="0.667">Triplet swing</option>
+            </select>
+          </div>
+        </div>
+      </section>
+      <section class="card hidden">
         <h2>Pattern</h2>
         <div class="field">
           <label class="label" for="phrase">Rhythm</label>
@@ -124,8 +158,8 @@
         <div class="field checks">
           <label><input type="checkbox" id="metronome"> Metronome during take</label>
           <label title="The chords held quietly in the background while you record, without the rhythm. Use headphones with a mic so they don't count as your notes"><input type="checkbox" id="hear-chords"> Chords during take</label>
-          <label><input type="checkbox" id="hear-pattern"> Hear the pattern during take</label>
-          <label><input type="checkbox" id="check-pitch"> Check root pitch (mic / MIDI)</label>
+          <label><input type="checkbox" id="hear-pattern"> Hear the root on every beat during take</label>
+          <label class="hidden"><input type="checkbox" id="check-pitch"> Check root pitch (mic / MIDI)</label>
           <label><input type="checkbox" id="check-length"> Check how long notes are held</label>
         </div>
         <div class="field row">
@@ -157,22 +191,20 @@
 
     <main>
       <div class="practice-on">
-        <div class="seg" id="sources" aria-label="Practice on">
+        <div class="seg hidden" id="sources" aria-label="Practice on">
           <button data-v="song">Standards</button>
-          <button data-v="random">Random</button>
+          <button data-v="random">Exercises</button>
         </div>
         <div class="song-pick" id="song-field">
           <select id="song" aria-label="Song"></select>
           <button class="btn small" id="btn-random-song" title="Random song">Random song</button>
         </div>
-        <label class="bars-pick">Bars <select id="measures"></select></label>
-        <label class="bars-pick">View <select id="view">
-          <option value="staff">Rhythm on the stave</option>
-          <option value="chart">Slashes, rhythm above</option>
-        </select></label>
-        <label class="bars-pick" title="Under each bar: the count (1 &amp; 2 &amp; …), with a circle around the part of the count each note lasts"><input type="checkbox" id="count-dots"> Show count</label>
-        <label class="bars-pick" title="Highlight each note as it's played during Listen and Record. Off: you keep your own place (the score still scrolls)"><input type="checkbox" id="show-cursor"> Show cursor</label>
+        <div class="song-pick drill-pick">
+          <label>Drill <select id="drill" aria-label="Drill"></select></label>
+          <select id="approach" aria-label="Which way the half step comes from"></select>
+        </div>
       </div>
+      <p id="drill-hint" class="hint drill-hint"></p>
       <div id="song-head" class="song-head hidden"></div>
       <div class="status-row">
         <div id="status" class="status"></div>
@@ -194,6 +226,7 @@
           </div>
         </div>
         <p id="insight" class="insight"></p>
+        <div id="walk-report" class="walk-report"></div>
         <div class="legend">
           <span><i class="dot hit"></i>On time</span>
           <span><i class="dot early"></i>Early</span>
@@ -246,12 +279,13 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1794490320"></script>
-  <script src="js/rhythm.js?v=1794490320"></script>
-  <script src="js/notation.js?v=1794490320"></script>
-  <script src="js/audio.js?v=1794490320"></script>
-  <script src="js/analysis.js?v=1794490320"></script>
-  <script src="js/progress.js?v=1794490320"></script>
-  <script src="js/app.js?v=1794490320"></script>
+  <script src="songs.js?v=1794499596"></script>
+  <script src="js/rhythm.js?v=1794499596"></script>
+  <script src="js/notation.js?v=1794499596"></script>
+  <script src="js/audio.js?v=1794499596"></script>
+  <script src="js/analysis.js?v=1794499596"></script>
+  <script src="js/progress.js?v=1794499596"></script>
+  <script src="js/walking.js?v=1794499596"></script>
+  <script src="js/app.js?v=1794499596"></script>
 </body>
 </html>

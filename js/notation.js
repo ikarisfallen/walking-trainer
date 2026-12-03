@@ -21,6 +21,12 @@
   const CHART_CHORD_ABOVE = 50; // stave top line → chord symbol baseline
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
+  // A played pitch as a VexFlow key. Flats unless the song is in a sharp key.
+  const FLAT = [['c', ''], ['d', 'b'], ['d', ''], ['e', 'b'], ['e', ''], ['f', ''], ['g', 'b'], ['g', ''], ['a', 'b'], ['a', ''], ['b', 'b'], ['b', '']];
+  const SHARP = [['c', ''], ['c', '#'], ['d', ''], ['d', '#'], ['e', ''], ['f', ''], ['f', '#'], ['g', ''], ['g', '#'], ['a', ''], ['a', '#'], ['b', '']];
+  function pitchKey(midi, sharp) { const t = (sharp ? SHARP : FLAT)[((midi % 12) + 12) % 12]; return { letter: t[0], acc: t[1], oct: Math.floor(midi / 12) - 1 }; }
+  const PITCH_ROOM = 16;  // extra space under the stave for the degree written below each played note
+
   let measureCtx = null;
   function textWidth(text, font) {
     if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
@@ -36,7 +42,9 @@
   // stave with the rhythm in small notation above it, as on a chord chart.
   function render(container, pattern, review, opts) {
     const count = !!(opts && opts.count);
-    const chart = !!(opts && opts.chart);
+    // After a take with pitches, the played notes are drawn on a bass stave (review.pitch: { [eventIndex]: { midi, text } }).
+    const pitched = !!(review && review.pitch && Object.keys(review.pitch).length);
+    const chart = !!(opts && opts.chart) && !pitched;
     container.innerHTML = '';
     const { meter, events, measures } = pattern;
     const width = Math.max(300, container.clientWidth);
@@ -49,7 +57,7 @@
       if (m >= 0 && m < measures) chordsIn[m].push({ pos: c.start - m * meter.units, label: c.label });
     }
     const sectionOf = (m) => pattern.bars && pattern.bars[m] && pattern.bars[m].section;
-    const lineH = LINE_H + (review ? LANE_ROOM : 0) + (chart ? CHART_ROOM : 0);
+    const lineH = LINE_H + (review ? LANE_ROOM : 0) + (chart ? CHART_ROOM : 0) + (pitched ? PITCH_ROOM : 0);
     const staveTop = STAVE_TOP + (chart ? CHART_ROOM : 0);
 
     // Each bar asks for enough room for its notes and for every chord symbol to
@@ -110,6 +118,7 @@
     for (let m = 0; m < measures; m++) {
       const { line, col, x, w } = place[m];
       const stave = new VF.Stave(x, line * lineH + staveTop, w);
+      if (pitched && col === 0) stave.addClef('bass');
       if (m === 0) stave.addTimeSignature(`${meter.num}/${meter.den}`);
       const section = sectionOf(m);
       if (section) stave.setSection(section === 'i' ? 'Intro' : section, chart ? -46 : -30, -4, 12, true);
@@ -129,17 +138,27 @@
       const top = stave.getYForLine(0);
       const bottom = stave.getYForLine(4);
       const bar = byMeasure[m];
+      const accState = {}; // accidentals already in force in this bar, by letter and octave
       const notes = bar.map((e) => {
-        const sn = new VF.StaveNote({
-          keys: [e.rest && e.vf === 'w' ? 'd/5' : 'b/4'],
-          duration: e.vf + (e.dotted ? 'd' : '') + (e.rest ? 'r' : ''),
-          type: e.rest ? 'r' : chart ? 'n' : 's',
-          auto_stem: false,
-          stem_direction: 1,
-        });
+        const pit = pitched && !e.rest ? review.pitch[e.tie ? e.index - 1 : e.index] : null;
+        let sn;
+        if (pit) {
+          const k = pitchKey(pit.midi, review.sharp), id = k.letter + k.oct;
+          sn = new VF.StaveNote({ keys: [`${k.letter}${k.acc}/${k.oct}`], duration: e.vf + (e.dotted ? 'd' : ''), clef: 'bass', auto_stem: true });
+          if (k.acc !== (accState[id] || '')) { sn.addModifier(new VF.Accidental(k.acc || 'n'), 0); accState[id] = k.acc; }
+          if (pit.text) sn.addModifier(new VF.Annotation(pit.text).setFont('Arial', 10, '').setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
+        } else {
+          sn = new VF.StaveNote({
+            keys: [e.rest && e.vf === 'w' ? 'd/5' : 'b/4'],
+            duration: e.vf + (e.dotted ? 'd' : '') + (e.rest ? 'r' : ''),
+            type: e.rest ? 'r' : chart ? 'n' : 's',
+            auto_stem: false,
+            stem_direction: 1,
+          });
+        }
         if (e.dotted) VF.Dot.buildAndAttach([sn], { all: true });
         const mk = review && review.notes[e.tie ? e.index - 1 : e.index]; // a tie wears its note's colour
-        if (mk) sn.setStyle({ fillStyle: mk.color, strokeStyle: mk.color });
+        if (mk) { const c = mk.headColor || mk.color; sn.setStyle({ fillStyle: c, strokeStyle: c }); }
         return sn;
       });
 
@@ -265,7 +284,7 @@
       if (!anchors) anchors = [{ u: m * meter.units, x: startX }, { u: (m + 1) * meter.units, x: startX + area }];
       barGeom[m] = {
         anchors, headY: top - CHART_HEAD_ABOVE, countY: bottom + COUNT_Y,
-        laneY: bottom + LANE_GAP + (count ? COUNT_ROOM : 0), x0: stave.getNoteStartX(), x1: stave.getNoteEndX(),
+        laneY: bottom + LANE_GAP + (count ? COUNT_ROOM : 0) + (pitched ? PITCH_ROOM : 0), x0: stave.getNoteStartX(), x1: stave.getNoteEndX(),
       };
     }
 
