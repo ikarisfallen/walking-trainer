@@ -79,10 +79,15 @@
     // Lines hold 4, 2 or 1 bars so 4-bar phrases stay whole or split in half.
     const rows = [];
     const crowded = new Set(); // lines cut short only because 4 bars wouldn't fit
+    let phraseStart = 0; // where the current run of four-bar phrases began (the top, or the last section mark)
     for (let m = 0; m < measures;) {
       let size = 1;
       let tooWide = false;
+      if (sectionOf(m)) phraseStart = m;
       for (const k of [4, 2]) {
+        // Half-way through a phrase (its first two bars were too wide to share a line with the rest), finish
+        // the phrase with two more, so the next line starts on a phrase again.
+        if (k === 4 && (m - phraseStart) % 4 !== 0) { tooWide = true; continue; } // and stretch it to the full width like its first half
         const bars = Array.from({ length: k }, (_, j) => m + j);
         if (bars[k - 1] >= measures) continue;
         if (bars.slice(1).some(sectionOf)) continue;

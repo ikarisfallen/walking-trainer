@@ -57,8 +57,8 @@ it open. The Progress card always sits below the score.
    when it starts. Beat 1 is no more likely to have a new note than any other
    beat: it rests more often, and in Random a note can tie over the barline.
    **Bars** (in the Score section of the settings) sets how much to play: *Whole form*, or
-   4–32 bars. An excerpt starts on a random phrase — bar 1, 5, 9, 13… (1, 4,
-   7… in 3/4) — and wraps to the top of the form if it runs past the end; the
+   4–32 bars. An excerpt starts on a random phrase — bar 1, 5, 9, 13…, in
+   every meter — and wraps to the top of the form if it runs past the end; the
    header says which bars (e.g. "Bars 13–16, then 1–4 of 16") and the sheet
    shows the song's own bar numbers. **New** picks another excerpt.
 2. **Rhythm** — pick a level (1–5) or tweak it yourself: note values (whole →

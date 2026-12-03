@@ -371,15 +371,17 @@
     draw();
   }
 
-  // A run of settings.songBars bars starting on a phrase (bar 1, 5, 9… or
-  // 1, 4, 7… in 3/4), wrapping to the top of the form if it runs past the end.
+  // A run of settings.songBars bars starting on a phrase (bar 1, 5, 9…, in
+  // 3/4 as well), wrapping to the top of the form if it runs past the end.
   let excerpt = null;
   function songExcerpt(song) {
     const len = song.bars.length;
     const numbered = song.bars.map((b, i) => Object.assign({}, b, { no: i + 1 }));
     const n = settings.songBars;
     if (!n) return { song: Object.assign({}, song, { bars: numbered }), range: null };
-    const group = song.meter === '3/4' ? 3 : 4;
+    // Four-bar phrases in every meter: the waltzes here are built in fours too (sections every 8 or 16 bars), and
+    // starting on bar 4 or 7 put the section marks, which begin a new line, in the middle of a row.
+    const group = 4;
     const start = group * Math.floor(Math.random() * Math.ceil(len / group));
     const bars = Array.from({ length: n }, (_, i) => numbered[(start + i) % len]);
     // Start on the chord already sounding when the excerpt begins mid-chord.
