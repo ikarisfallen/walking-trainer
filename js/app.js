@@ -1134,7 +1134,7 @@
       if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label, want: mk && !mk.ok ? mk.want : null }; note.tip += `, ${NOTE_NAMES[((wb.midi % 12) + 12) % 12]}${wb.label ? ' (' + wb.label + ')' : ''}${Math.abs(wb.cents) > 25 ? ', ' + Math.abs(wb.cents) + ' cents ' + (wb.cents > 0 ? 'sharp' : 'flat') : ''}`; }
       else if (x.status !== 'miss') note.tip += ', a note was played but its pitch could not be read';
       note.headColor = mk ? (mk.ok ? MARK.hit : MARK.miss) : '#111';
-      if (mk) note.tip += ' · ' + mk.why + (!mk.ok && mk.want !== null && mk.want !== undefined ? `. In green: ${NOTE_NAMES[((mk.want % 12) + 12) % 12]}, a note that fits` : '');
+      if (mk) note.tip += ' · ' + mk.why + (!mk.ok && mk.want !== null && mk.want !== undefined ? `. In blue: ${NOTE_NAMES[((mk.want % 12) + 12) % 12]}, a note that fits` : '');
     }
     review.extras = rep.extras.map((p) => ({ u0: toU(p.t), u1: toU(p.end === null || p.end === undefined ? p.t + 0.1 : p.end) }));
     draw();

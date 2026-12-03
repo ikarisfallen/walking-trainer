@@ -27,7 +27,7 @@ latency calibration, note detection and timing report.
 - The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 2; with a chord
   on every beat each uses box 1. In general the count starts again wherever a new chord begins.
 - After a take the staff shows the notes it heard on a bass clef, with each note's degree in the chord under
-  it. In a drill, green noteheads followed the rule and red ones did not (hover for the reason). The lane under
+  it. In a drill, green noteheads followed the rule and red ones did not (hover for the reason); a blue notehead beside a red one is a note that would have fitted. The lane under
   the staff still shows timing.
 - Under the timing stats: the drill score, the first few misses, and "The line" (roots on new chords, how each
   chord was reached, chord tones on strong beats, arpeggio and repeated bars, steps, range).
