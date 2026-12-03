@@ -95,6 +95,17 @@ check('4 of a major chord', W.degreeSemis(4, [4, 7, 11]), [5]);
 check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone. Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.');
 
 console.log('-- the free report');
+console.log('-- the note that would have fitted');
+const wants = (pat, line, rules) => { const r = W.analyse(pat, take(line), { rules }); return Object.keys(r.marks).map((i) => r.marks[i].want); };
+const one = barsPattern([[[0, DM]], [[0, G7]]]);
+check('third on beat 1: E over Dm7 wants F, the third beside it', wants(one, 'E3 F3 A3 C4  B3 A3 G3 F3', ['3', 'any', 'any', 'any']), [midi('F3'), null]);
+check('chord tone: Eb over Dm7 wants the D below (the lower of two equally close)', wants(one, 'Eb3 F3 A3 C4  B3 A3 G3 F3', ['tone', 'any', 'any', 'any'])[0], midi('D3'));
+check('half step into the next bar: A before B wants Bb, the nearer side', wants(one, 'D3 F3 A3 A3  B3 A3 G3 F3', ['any', 'any', 'any', 'chrom'])[0], midi('Bb3'));
+check('from above only: Bb before B wants C', wants(one, 'D3 F3 A3 Bb3  B3 A3 G3 F3', ['any', 'any', 'any', 'above'])[0], midi('C4'));
+check('nearest target: after C4, a leap to G3 wants B3', wants(one, 'D3 F3 A3 C4  G3 A3 B3 D4', ['near', 'any', 'any', 'any']), [midi('B3')]);
+check('nothing is offered below the lowest string', wants(one, 'Gb2 F3 A3 C4  B3 A3 G3 F3', ['1', 'any', 'any', 'any'])[0], midi('D3'));
+check('a beat that was not heard gets no suggestion', wants(one, '- F3 A3 C4  B3 A3 G3 F3', ['3', 'any', 'any', 'any'])[0], null);
+
 const f = W.analyse(pattern(), take(habit), { drill: 'free' }).free;
 check('roots on chord changes', f.rootOnChange, { ok: 3, total: 3 });
 check('arpeggio bars, repeated bars, bars', [f.arpBars, f.repeatBars, f.bars], [4, 1, 4]);

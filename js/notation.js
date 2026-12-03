@@ -154,10 +154,16 @@
           // The beat went by with no note. The note itself is invisible and only holds the place; a tall red X is drawn over it below.
           sn = new VF.StaveNote({ keys: ['d/3'], duration: e.vf + (e.dotted ? 'd' : ''), type: 'x', clef: 'bass', auto_stem: false, stem_direction: 1 });
         } else if (pit) {
-          const k = pitchKey(pit.midi, review.sharp), id = k.letter + k.oct;
-          sn = new VF.StaveNote({ keys: [`${k.letter}${k.acc}/${k.oct}`], duration: e.vf + (e.dotted ? 'd' : ''), clef: 'bass', auto_stem: true });
-          if (k.acc !== (accState[id] || '')) { sn.addModifier(new VF.Accidental(k.acc || 'n'), 0); accState[id] = k.acc; }
+          // The note played and, where the rule was missed and a note would have met it, that note as well (green).
+          const has = pit.want !== null && pit.want !== undefined && pit.want !== pit.midi;
+          let k = pitchKey(pit.midi, review.sharp), w = has ? pitchKey(pit.want, review.sharp) : null;
+          // Two notes a half step apart can land on the same line (D♭ and D). Spell the one with the accidental the other way.
+          if (w && w.letter === k.letter && w.oct === k.oct) { if (k.acc) k = pitchKey(pit.midi, !review.sharp); else w = pitchKey(pit.want, !review.sharp); }
+          const parts = [{ k, mine: true, midi: pit.midi }].concat(w ? [{ k: w, mine: false, midi: pit.want }] : []).sort((p, q) => p.midi - q.midi); // VexFlow wants low to high
+          sn = new VF.StaveNote({ keys: parts.map((p) => `${p.k.letter}${p.k.acc}/${p.k.oct}`), duration: e.vf + (e.dotted ? 'd' : ''), clef: 'bass', auto_stem: true });
+          parts.forEach((p, i) => { const id = p.k.letter + p.k.oct; if (p.k.acc !== (accState[id] || '')) { sn.addModifier(new VF.Accidental(p.k.acc || 'n'), i); accState[id] = p.k.acc; } });
           if (pit.text) sn.addModifier(new VF.Annotation(pit.text).setFont('Arial', 10, '').setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
+          if (w) sn.wantKey = parts.findIndex((p) => !p.mine);
         } else {
           sn = new VF.StaveNote({
             keys: [e.rest && e.vf === 'w' ? 'd/5' : 'b/4'],
@@ -170,6 +176,7 @@
         if (e.dotted) VF.Dot.buildAndAttach([sn], { all: true });
         if (gone) { sn.setStyle({ fillStyle: 'none', strokeStyle: 'none' }); sn.setStemStyle({ fillStyle: 'none', strokeStyle: 'none' }); sn.goneX = true; }
         else if (mk) { const c = mk.headColor || mk.color; sn.setStyle({ fillStyle: c, strokeStyle: c }); }
+        if (sn.wantKey !== undefined) sn.setKeyStyle(sn.wantKey, { fillStyle: '#16a34a', strokeStyle: '#16a34a' });
         return sn;
       });
 

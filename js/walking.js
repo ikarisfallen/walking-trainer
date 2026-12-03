@@ -127,7 +127,34 @@
   // bar), so the third box is unused there.
   const slotOf = (pos, num) => (num === 4 ? pos : pos === 0 ? 0 : pos === num - 1 ? 3 : Math.min(pos, 2));
 
-  // One check per judged beat: [{ b, ok, why }]. Beats whose rule is "any" are not judged, nor is a beat whose rule
+  // The note with one of these pitch classes that is closest to `ref` (written pitch), never below the bass's lowest
+  // note. `not` is a pitch to leave out. Of two equally close, the lower.
+  const LOWEST = 41; // written F2, the open low string of a bass tuned in fifths from F
+  function closest(pcs, ref, not) {
+    let best = null;
+    for (let m = Math.max(LOWEST, ref - 12); m <= ref + 12; m++) {
+      if (!pcs.includes(mod(m, 12)) || m === not) continue;
+      if (best === null || Math.abs(m - ref) < Math.abs(best - ref)) best = m;
+    }
+    return best;
+  }
+  // A note that would have met the rule, as close as possible to the one played (written pitch), or null.
+  function wanted(rule, b, prev, next) {
+    if (b.midi === null) return null;
+    if (rule === 'chrom' || rule === 'above' || rule === 'below') {
+      if (!next || next.midi === null) return null;
+      const c = (rule === 'above' ? [next.midi + 1] : rule === 'below' ? [next.midi - 1] : [next.midi - 1, next.midi + 1]).filter((m) => m >= LOWEST);
+      return c.length ? c.reduce((p, q) => (Math.abs(q - b.midi) < Math.abs(p - b.midi) ? q : p)) : null;
+    }
+    if (!b.known) return null;
+    const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
+    const pcs = (list) => list.filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
+    if (rule === 'near') return prev && prev.midi !== null ? closest(pcs([0, third, fifth]), prev.midi, prev.midi) : null;
+    if (rule === 'tone') return closest(pcs([0].concat(b.tones)), b.midi);
+    return closest(pcs(degreeSemis(+rule, b.tones)), b.midi);
+  }
+
+  // One check per judged beat: [{ b, ok, why, want }]. `want` is a note that would have met the rule, on a miss. Beats whose rule is "any" are not judged, nor is a beat whose rule
   // needs a neighbour it does not have (the last beat of the exercise cannot lead anywhere). `byPosition` ignores
   // chord changes inside the bar and uses the beat's place in the bar (for the report's fixed descriptions).
   function judge(beats, rules, num, byPosition) {
@@ -135,6 +162,7 @@
     beats.forEach((b, i) => {
       const rule = rules[byPosition ? slotOf(b.pos, num) : b.slot], prev = i > 0 ? beats[i - 1] : null, next = beats[i + 1] || null;
       if (rule === 'any') return;
+      const n0 = out.length;
       if (rule === 'chrom' || rule === 'above' || rule === 'below') {
         if (!next) return;
         const heard = b.midi !== null && next.midi !== null, iv = heard ? next.midi - b.midi : null; // negative: this note is above the next
@@ -152,6 +180,7 @@
         const ok = b.deg !== null && degreeSemis(+rule, b.tones).includes(b.deg);
         out.push({ b, ok, why: b.midi === null ? 'not heard' : ok ? `${b.label}, the ${ORD[rule]}` : `${b.label} is not the ${ORD[rule]}` });
       }
+      if (out.length > n0 && !out[n0].ok) out[n0].want = wanted(rule, b, prev, next);
     });
     return out;
   }
@@ -186,7 +215,7 @@
       drill = { id: 'fresh', name, ok: full.filter((b) => !b.arp && !b.repeat).length, total: full.length, unit: 'bars', perBar: true };
     } else if (rules.some((r) => r !== 'any')) {
       const list = judge(beats, rules, num);
-      list.forEach((c) => { marks[c.b.index] = { ok: c.ok, why: c.why }; });
+      list.forEach((c) => { marks[c.b.index] = { ok: c.ok, why: c.why, want: c.ok || c.want === undefined ? null : c.want }; });
       drill = { id: opts.drill || 'custom', name, ok: list.filter((c) => c.ok).length, total: list.length, unit: 'beats', rules };
     }
 
