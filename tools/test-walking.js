@@ -184,6 +184,13 @@ check('two chords a bar: each chord aims at the next', score(twoPerBar, 'Bb3 Ab3
 check('describe names the target', /the target is the first note you play on the next chord/i.test(W.describe(OU)), true);
 check('four new drills', ['overunder', 'underover', 'walkdown', 'walkup'].map((id) => !!W.DRILLS.find((d) => d.id === id)), [true, true, true, true]);
 
+// A7 | Dm7, aiming at F, the third of Dm7. Scale steps come from the chord being played over: in A Mixolydian the
+// scale note above F is F sharp (in D Dorian it would be G).
+const a7dm = barsPattern([[[0, A7]], [[0, DM]]]);
+check('scale steps come from the current chord: F sharp over A7 into F', score(a7dm, 'A3 Db4 Gb3 E3  F3 A3 D3 F3', ['any', 'any', 'tu1', 'tcb']), '2/2');
+check('and G, the step above F in the next chord, is refused', score(a7dm, 'A3 Db4 G3 E3  F3 A3 D3 F3', ['any', 'any', 'tu1', 'tcb']), '1/2');
+check('step mode agrees', [step(a7dm, 'A3 Db4', 'Gb3', ['3', 'any', 'tu1', 'tcb']), step(a7dm, 'A3 Db4', 'G3', ['3', 'any', 'tu1', 'tcb'])], [true, false]);
+
 console.log('-- target rules in step mode');
 check('beat 3: C is a scale step above B, a chord tone of G7', step(one, 'D3 F3', 'C4', OU), true);
 check('beat 3: Db is a scale step above nothing in G7', step(one, 'D3 F3', 'Db4', OU), false);

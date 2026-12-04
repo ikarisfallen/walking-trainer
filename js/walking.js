@@ -56,7 +56,7 @@
     const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before, no higher than F3' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before, no higher than F3'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : isTarget(x) ? `${WANT[x]} the target` : `the ${ORD[x]} of the chord`;
-    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from that chord\'s scale.' : '') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
+    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from the scale of the chord you are on when you play the approach note.' : '') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
   }
 
   // Name of an interval above the root, in the chord's own terms.
@@ -130,8 +130,9 @@
     return beats;
   }
 
-  // The notes round a target note T (written pitch) on the chord of beat tb: one and two scale steps above and
-  // below, and the half step below. The scale is the chord's own, with its chord tones added.
+  // The notes round a target note T (written pitch), as seen from beat tb, the beat the approach note is played on:
+  // one and two scale steps above and below, and the half step below. The scale is that of the chord sounding on tb
+  // (the current chord, not the target's), with its chord tones added.
   function around(tb, T) {
     if (!tb.known) return { cb: T - 1 };
     const set = scaleOf(tb.tones).concat([0], tb.tones).map((x) => mod(x, 12)), deg = mod(T - tb.root, 12);
@@ -187,7 +188,7 @@
     if (b.midi === null) return null;
     if (isTarget(rule)) {
       if (!tb || tb.midi === null) return null;
-      const c = approaches(rule, tb, tb.midi);
+      const c = approaches(rule, b, tb.midi);
       return c.length ? c.reduce((p, q) => (Math.abs(q - b.midi) < Math.abs(p - b.midi) ? q : p)) : null;
     }
     if (rule === 'chrom' || rule === 'above' || rule === 'below') {
@@ -221,9 +222,9 @@
         out.push({ b, ok, why: !heard ? 'not heard' : ok ? where : Math.abs(iv) === 1 ? `${where}, not ${rule === 'above' ? 'above' : 'below'} it` : `${where}, not a half step` });
       } else if (isTarget(rule)) {
         const tb = b.target >= 0 ? beats[b.target] : null;
-        if (!tb || (!tb.known && rule !== 'tcb')) return;
-        const heard = b.midi !== null && tb.midi !== null, ok = heard && approaches(rule, tb, tb.midi).includes(b.midi);
-        const rel = heard ? relation(b.midi, tb, tb.midi, rule, 'the target') : '';
+        if (!tb || (!b.known && rule !== 'tcb')) return;
+        const heard = b.midi !== null && tb.midi !== null, ok = heard && approaches(rule, b, tb.midi).includes(b.midi);
+        const rel = heard ? relation(b.midi, b, tb.midi, rule, 'the target') : '';
         out.push({ b, ok, why: b.midi === null ? 'not heard' : tb.midi === null ? 'the target was not heard' : ok ? rel : `${rel}, not ${WANT[rule]} it`.replace(', it', ' it') });
       } else if (rule === 'near' || rule === 'nearc') {
         if (!prev || !b.known) return;
@@ -286,12 +287,12 @@
     }
     const all = played.concat([midi]);
     const aimed = (j, upto) => { const l = []; for (let k = 0; k < upto; k++) if (beats[k].target === j && isTarget(rules[beats[k].slot])) l.push(k); return l; };
-    const misses = (j, T, upto) => aimed(j, upto).find((k) => (beats[j].known || rules[beats[k].slot] === 'tcb') && !approaches(rules[beats[k].slot], beats[j], T).includes(all[k]));
+    const misses = (j, T, upto) => aimed(j, upto).find((k) => (beats[k].known || rules[beats[k].slot] === 'tcb') && !approaches(rules[beats[k].slot], beats[k], T).includes(all[k]));
     const mine = aimed(i, i); // approach notes already played that aim at this beat
     if (mine.length) {
       out.judged = true;
       const k = misses(i, midi, i);
-      if (k !== undefined) { out.why = `the approach note ${i - k === 1 ? 'before' : `${i - k} beats back`} is ${relation(all[k], b, midi, rules[beats[k].slot], 'this note')}, not ${WANT[rules[beats[k].slot]]} it`.replace(', it', ' it'); return out; }
+      if (k !== undefined) { out.why = `the approach note ${i - k === 1 ? 'before' : `${i - k} beats back`} is ${relation(all[k], beats[k], midi, rules[beats[k].slot], 'this note')}, not ${WANT[rules[beats[k].slot]]} it`.replace(', it', ' it'); return out; }
     }
     if (isTarget(rule)) {
       const j = b.target;

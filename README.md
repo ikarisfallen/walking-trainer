@@ -17,7 +17,7 @@ latency calibration, note detection and timing report.
   - the *target* rules, which are measured from the **target**: the first note you play on the next chord (or in the
     next bar, when the chord carries on), however many beats away it is. *scale step above target* and *below*,
     *2 scale steps above target* and *below*, *half step below target*, and *any target approach*.
-    Scale steps come from the scale of the chord the target is on. Drills 8 to 11 use them: over then under, under
+    Scale steps come from the scale of the chord you are playing over, not the target's chord. Drills 8 to 11 use them: over then under, under
     then over, walk down and walk up into the target. In step mode an approach note is accepted when some note that
     fits the target beat is approached correctly by every approach note so far, and the target must then be that note;
   - *half step into next*: a half step above or below the note you play next, or the *from above* / *from below*
