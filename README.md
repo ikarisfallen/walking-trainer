@@ -58,7 +58,7 @@ latency calibration, note detection and timing report.
   centre the take was and how many notes strayed more than 25 cents from there.
 - The pitch of each note is read over the whole note and told apart from a string that is still ringing
   (`pitchOver` in `js/analysis.js`; `node tools/test-pitch.js` measures it on a simulated bass).
-- Tapping on the keyboard has no pitch, so drills need the microphone, a direct input or MIDI.
+- Without an instrument plugged in, the on-screen fingerboard (below) enters pitched notes, so drills and step mode work with it too.
 
 `js/walking.js` holds the judging and has no audio or page code; `node tools/test-walking.js` checks it on
 lines whose verdicts are known. Nothing here has been tried with a real bass yet.
@@ -139,8 +139,9 @@ it open. The Progress card always sits below the score.
      single notes, not strummed chords). Use headphones so the click doesn't
      bleed into the mic.
    - **MIDI** — any connected keyboard/controller (Chrome / Edge). Exact timing and pitch.
-   - **Tap keys** — any key, or the tap pad on touch screens: press on the
-     note, hold it, release at the end of its value.
+   - **Fingerboard** — a five-string fingerboard under the score, tuned in fifths (F C G D A, the nut on the
+     left, the highest string on top), with a button for every half step from the open string to an octave up.
+     Press a button on the note, hold it, release at the end of its value. It works in step mode as well.
 
    Tick **Chords during take** to hear the chords held in the background while
    you record (without the rhythm on top; *Hear the pattern during take* plays

@@ -191,12 +191,19 @@ main { min-width: 0; }
 }
 .count.rec { color: rgba(224,49,49,.85); }
 
-.tap-pad {
-  display: block; width: 100%; margin-top: 12px; padding: 26px; font-size: 1.1rem; font-weight: 700;
-  border-radius: var(--radius); border: 2px dashed var(--border); background: var(--surface);
-  color: var(--muted); cursor: pointer; user-select: none; touch-action: manipulation;
+/* The fingerboard: one row a string (highest on top), one column a half step, the nut after the first column. */
+.fingerboard {
+  display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; width: 100%; margin-top: 12px; padding: 8px;
+  border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); user-select: none; touch-action: manipulation;
 }
-.tap-pad.flash { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
+.fb-note {
+  min-width: 0; height: 38px; padding: 0; font-size: .85rem; font-weight: 700; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); cursor: pointer; touch-action: manipulation;
+}
+.fb-note.acc { color: var(--muted); font-weight: 600; }
+.fb-note.open { margin-right: 5px; border-right: 4px solid var(--muted); border-radius: 6px 2px 2px 6px; }
+.fb-note.flash, .fb-note:active { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
+@media (max-width: 520px) { .fingerboard { gap: 2px; padding: 5px; } .fb-note { font-size: .68rem; height: 36px; } .fb-note.open { margin-right: 3px; } }
 
 .take-bar {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
