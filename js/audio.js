@@ -152,6 +152,8 @@
   /* ---------------- microphone ---------------- */
 
   let mic = null; // { stream, node, chunks, recording }
+  let micTap = null; // called with (time, samples) for every block of input while set
+  const onMicBlock = (fn) => { micTap = fn; };
 
   function closeMic() {
     if (!mic) return;
@@ -181,6 +183,7 @@
       for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
       m.level = Math.max(peak, m.level * 0.9);
       if (m.recording) m.chunks.push({ t, data: d });
+      if (micTap) micTap(t, d);
     };
     let node = null;
     // Record on the audio thread. The older ScriptProcessor runs on the page's main thread, and whenever the page is
@@ -314,7 +317,7 @@
   RP.audio = {
     wav,
     getCtx, pianoReady, pianoLoaded, startRun, click, setClickVolume, setBackingVolume, tone, perfToCtx,
-    openMic, listInputs, startCapture, stopCapture, micLevel,
+    openMic, listInputs, startCapture, stopCapture, micLevel, onMicBlock,
     openMidi, midiInputCount, onMidi, playBuffer,
   };
 })(window.RP = window.RP || {});

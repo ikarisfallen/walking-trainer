@@ -92,7 +92,7 @@ check('7 of a sixth chord (none written): either', W.degreeSemis(7, [4, 7, 9]), 
 check('6 of a minor seventh (Dorian)', W.degreeSemis(6, [3, 7, 10]), [9]);
 check('2 of a half-diminished chord: either', W.degreeSemis(2, [3, 6, 10]), [1, 2]);
 check('4 of a major chord', W.degreeSemis(4, [4, 7, 11]), [5]);
-check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone. Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.');
+check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone (1, 3, 5 or 7). Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.');
 
 console.log('-- the free report');
 console.log('-- the note that would have fitted');
@@ -105,6 +105,33 @@ check('from above only: Bb before B wants C', wants(one, 'D3 F3 A3 Bb3  B3 A3 G3
 check('nearest target: after C4, a leap to G3 wants B3', wants(one, 'D3 F3 A3 C4  G3 A3 B3 D4', ['near', 'any', 'any', 'any']), [midi('B3')]);
 check('nothing is offered below the lowest string', wants(one, 'Gb2 F3 A3 C4  B3 A3 G3 F3', ['1', 'any', 'any', 'any'])[0], midi('D3'));
 check('a beat that was not heard gets no suggestion', wants(one, '- F3 A3 C4  B3 A3 G3 F3', ['3', 'any', 'any', 'any'])[0], null);
+
+console.log('-- chord tone (1 3 5 7) against triad (1 3 5)');
+check('the seventh counts as a chord tone', score(one, 'C4 F3 A3 C4  F3 A3 G3 F3', ['tone', 'any', 'any', 'any']), '2/2');
+check('the seventh is not in the triad', score(one, 'C4 F3 A3 C4  F3 A3 G3 F3', ['triad', 'any', 'any', 'any']), '0/2');
+check('root, third and fifth are in the triad', score(one, 'D3 F3 A3 C4  B3 A3 G3 F3', ['triad', 'triad', 'triad', 'any']), '5/6'); // only the A over G7 is outside
+check('triad: C over Dm7 wants the D beside it', wants(one, 'C4 F3 A3 C4  B3 A3 G3 F3', ['triad', 'any', 'any', 'any'])[0], midi('D4'));
+console.log('-- step mode: one note at a time');
+const step = (pat, before, note, rules) => { const r = W.stepCheck(pat, before.split(" ").filter(Boolean).map(midi), midi(note), rules); return r && r.ok; };
+const D6 = ['tone', 'any', 'tone', 'chrom'];
+check('step mode: the seventh is refused where a triad note is asked for', step(one, '', 'C4', ['triad', 'any', 'any', 'any']), false);
+check('step mode: the fifth is accepted', step(one, '', 'A3', ['triad', 'any', 'any', 'any']), true);
+check('beat 1 must be a chord tone: E over Dm7 is refused', step(one, '', 'E3', D6), false);
+check('beat 1: D is accepted', step(one, '', 'D3', D6), true);
+check('beat 2 takes anything', step(one, 'D3', 'Eb3', D6), true);
+check('beat 4: A leads only to Bb or Ab, neither in G7, so it is refused', step(one, 'D3 F3 A3', 'A3', D6), false);
+check('beat 4: C leads to B, the third of G7', step(one, 'D3 F3 A3', 'C4', D6), true);
+check('next bar: D is a chord tone but not where the C led', step(one, 'D3 F3 A3 C4', 'D4', D6), false);
+check('next bar: Db is a half step away but not a chord tone', step(one, 'D3 F3 A3 C4', 'Db4', D6), false);
+check('next bar: B is both', step(one, 'D3 F3 A3 C4', 'B3', D6), true);
+check('from above only: after Bb, going up to B is refused', step(one, 'D3 F3 A3 Bb3', 'B3', ['any', 'any', 'any', 'above']), false);
+check('from above only: after Bb, going down to A is accepted', step(one, 'D3 F3 A3 Bb3', 'A3', ['any', 'any', 'any', 'above']), true);
+check('from above only: C leads down to B', step(one, 'D3 F3 A3', 'C4', ['any', 'any', 'any', 'above']), true);
+check('from above only: landing a half step above instead is refused', step(one, 'D3 F3 A3 C4', 'Db4', ['any', 'any', 'any', 'above']), false);
+check('the last beat of the exercise leads nowhere, so anything goes', step(one, 'D3 F3 A3 C4 B3 A3 G3', 'Eb3', D6), true);
+check('nothing more once every beat is filled', W.stepCheck(one, 'D3 F3 A3 C4 B3 A3 G3 F3'.split(' ').map(midi), midi('C3'), D6), null);
+const last = W.stepCheck(one, 'D3 F3 A3 C4 B3 A3 G3'.split(' ').map(midi), midi('F3'), D6);
+check('the last note is flagged as the last', [last.ok, last.last], [true, true]);
 
 const f = W.analyse(pattern(), take(habit), { drill: 'free' }).free;
 check('roots on chord changes', f.rootOnChange, { ok: 3, total: 3 });

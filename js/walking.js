@@ -14,7 +14,7 @@
   // A drill is four rules, one for each beat of the bar. The choices, in the order the dropdowns show them:
   const RULES = [
     ['1', '1'], ['3', '3'], ['5', '5'], ['7', '7'], ['2', '2'], ['4', '4'], ['6', '6'],
-    ['tone', '(chord tone)'], ['chrom', '(chromatic)'], ['above', '(chromatic from above)'], ['below', '(chromatic from below)'],
+    ['tone', '(chord tone: 1 3 5 7)'], ['triad', '(triad: 1 3 5)'], ['chrom', '(chromatic)'], ['above', '(chromatic from above)'], ['below', '(chromatic from below)'],
     ['near', '(nearest neighbor)'], ['any', '(any)'],
   ];
   const ANY = ['any', 'any', 'any', 'any'];
@@ -36,7 +36,7 @@
   function describe(rules) {
     const r = cleanRules(rules);
     if (r.every((x) => x === 'any')) return 'Walk however you like. The report describes the line; nothing is marked right or wrong.';
-    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone' : x === 'near' ? 'the root, third or fifth nearest to the note before'
+    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : `the ${ORD[x]} of the chord`;
     return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
@@ -151,6 +151,7 @@
     const pcs = (list) => list.filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
     if (rule === 'near') return prev && prev.midi !== null ? closest(pcs([0, third, fifth]), prev.midi, prev.midi) : null;
     if (rule === 'tone') return closest(pcs([0].concat(b.tones)), b.midi);
+    if (rule === 'triad') return closest(pcs([0, third, fifth]), b.midi);
     return closest(pcs(degreeSemis(+rule, b.tones)), b.midi);
   }
 
@@ -172,6 +173,9 @@
       } else if (rule === 'near') {
         if (!prev || !b.known) return;
         out.push(Object.assign({ b }, nearest(b, prev)));
+      } else if (rule === 'triad') {
+        if (!b.known) return;
+        out.push({ b, ok: b.r35, why: b.midi === null ? 'not heard' : b.r35 ? `${b.label}, in the triad` : `${b.label} is not the root, third or fifth` });
       } else if (rule === 'tone') {
         if (!b.known) return;
         out.push({ b, ok: b.chordTone, why: b.midi === null ? 'not heard' : b.chordTone ? `${b.label}, a chord tone` : `${b.label} is not a chord tone` });
@@ -182,6 +186,61 @@
       }
       if (out.length > n0 && !out[n0].ok) out[n0].want = wanted(rule, b, prev, next);
     });
+    return out;
+  }
+
+  // Would `midi` (written pitch) meet `rule` on beat b, coming from prevMidi? Leading rules are not judged here:
+  // they are about the note that follows.
+  const isLead = (r) => r === 'chrom' || r === 'above' || r === 'below';
+  function fits(b, midi, rule, prevMidi) {
+    if (rule === 'any' || isLead(rule) || !b.known) return true;
+    const deg = mod(midi - b.root, 12), third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
+    if (rule === 'tone') return deg === 0 || b.tones.includes(deg);
+    if (rule === 'triad') return deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
+    if (rule === 'near') {
+      const r35 = deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
+      return prevMidi === null || prevMidi === undefined ? r35 : nearest(Object.assign({}, b, { midi, r35, label: '' }), { midi: prevMidi }).ok;
+    }
+    return degreeSemis(+rule, b.tones).includes(deg);
+  }
+  const leadsTo = (rule, m) => (rule === 'above' ? [m - 1] : rule === 'below' ? [m + 1] : [m - 1, m + 1]);
+
+  // Step mode: one note at a time, with no tempo. `played` holds the notes accepted so far (written pitch, one per
+  // beat) and `midi` is the note just played for the next beat. Returns null when the exercise is already full, or
+  // { ok, why, index (of the event), beat, label, judged, last }.
+  // A leading rule ("a half step above or below the next note") cannot be checked until the next note exists, so
+  // it is split in two: the leading note is accepted if it sits a half step from some note that fits the next
+  // beat, and the next beat then has to be the note it leads to as well as fitting its own rule.
+  function stepCheck(pattern, played, midi, rules) {
+    rules = cleanRules(rules);
+    const evs = pattern.events.filter((e) => !e.rest && !e.tie), i = played.length;
+    if (i >= evs.length) return null;
+    const beats = beatsOf(pattern, played.concat([midi]).map((m, k) => ({ index: evs[k].index, playedMidi: m - 12 })));
+    const b = beats[i], prev = i ? beats[i - 1] : null, next = beats[i + 1] || null;
+    b.midi = midi; if (prev) prev.midi = played[i - 1]; // exactly as given: no tuning centre is worked out for one note
+    const rule = rules[b.slot], lead = prev ? rules[prev.slot] : null;
+    const out = { index: b.index, beat: i, label: b.label, last: i === evs.length - 1, judged: rule !== 'any' || isLead(lead), ok: false, why: '' };
+    const name = b.label || 'that';
+    if (isLead(lead) && !leadsTo(lead, prev.midi).includes(midi)) {
+      const d = midi - prev.midi;
+      out.why = d === 0 ? 'the same note as the one before, which has to lead here by a half step' : Math.abs(d) === 1 ? `the note before leads here from ${lead === 'above' ? 'above' : 'below'}, not from ${d > 0 ? 'below' : 'above'}` : `${Math.abs(d)} semitones from the note before, which has to lead here by a half step`;
+      return out;
+    }
+    if (isLead(rule)) {
+      if (next && !leadsTo(rule, midi).some((t) => t >= LOWEST && fits(next, t, rules[next.slot], midi))) {
+        out.why = `${name} is not a half step ${rule === 'above' ? 'above' : rule === 'below' ? 'below' : 'from'} any note that fits the next beat`;
+        return out;
+      }
+      out.ok = true; out.why = next ? 'now land a half step away' : 'the last note';
+      return out;
+    }
+    if (rule === 'near' && prev) { const n = nearest(b, prev); out.ok = n.ok; out.why = n.why; return out; }
+    out.ok = fits(b, midi, rule, null);
+    out.why = rule === 'any' || !b.known ? (isLead(lead) ? 'a half step from the note before' : 'any note goes here')
+      : rule === 'tone' ? (out.ok ? `${name}, a chord tone` : `${name} is not a chord tone`)
+        : rule === 'triad' ? (out.ok ? `${name}, in the triad` : `${name} is not the root, third or fifth`)
+        : rule === 'near' ? (out.ok ? `${name}, a target` : `${name} is not the root, third or fifth`)
+          : out.ok ? `${name}, the ${ORD[rule]}` : `${name} is not the ${ORD[rule]}`;
     return out;
   }
 
@@ -244,5 +303,5 @@
     return { beats, drill, marks, free };
   }
 
-  RP.walking = { DRILLS, RULES, analyse, describe, cleanRules, degreeName, degreeSemis };
+  RP.walking = { DRILLS, RULES, analyse, describe, cleanRules, degreeName, degreeSemis, stepCheck };
 })(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

@@ -331,6 +331,37 @@
     return { midi: 69 + 12 * Math.log2(best.c.f / 440), conf: second && second.s > 0 ? best.s / (best.s + second.s) : 1 };
   }
 
+  // Notes as they are played. Give it each block of input with the time of its first sample; it gives back the notes
+  // that have started, once each, about a fifth of a second after the attack, read the same way as in a finished
+  // take (detectOnsets, then pitchOver) over the last second and a half of sound.
+  function liveListener(sr, sensitivity) {
+    const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22;
+    let buf = new Float32Array(0), t0 = 0;
+    const done = [];
+    const rms = (from, to) => { const a = Math.max(0, Math.round(from * sr)), b = Math.min(buf.length, Math.round(to * sr)); let e = 0; for (let i = a; i < b; i++) e += buf[i] * buf[i]; return b > a ? Math.sqrt(e / (b - a)) : 0; };
+    return {
+      push(data, t) {
+        const keep = Math.max(0, Math.min(buf.length, KEEP - data.length)), all = new Float32Array(keep + data.length);
+        all.set(buf.subarray(buf.length - keep), 0); all.set(data, keep);
+        buf = all; t0 = t - keep / sr;
+        const len = buf.length / sr, out = [];
+        if (len < LEAD + NEED) return out;
+        for (const on of detectOnsets(buf, sr, sensitivity)) {
+          if (on < LEAD || on > len - NEED) continue;       // needs sound before it and enough of the note after it
+          const abs = t0 + on;
+          if (done.some((d) => Math.abs(d - abs) < 0.09)) continue;
+          done.push(abs); if (done.length > 16) done.shift();
+          // A real attack is louder than what came just before it. A wobble inside a note that is dying away is not.
+          const after = rms(on + 0.02, on + 0.12), before = rms(on - 0.045, on - 0.01);
+          if (after < 0.004 || after < before * 1.25) continue;
+          const p = pitchOver(buf, sr, on, on + 0.19);
+          if (p && p.conf >= 0.4) out.push({ t: abs, midi: p.midi });
+        }
+        return out;
+      },
+    };
+  }
+
   // expected: [{ index, t, dur, beforeRest, root }] sorted by t;
   // played: [{ t, end, midi|null }] sorted by t (end = release, may be null).
   // Times are AudioContext seconds, already latency-corrected.
@@ -403,5 +434,5 @@
     };
   }
 
-  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, grade };
+  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, liveListener, grade };
 })(window.RP = window.RP || {});

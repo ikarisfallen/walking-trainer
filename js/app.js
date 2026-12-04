@@ -18,7 +18,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
+    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
     micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
@@ -250,6 +250,8 @@
     for (const type of ['pointerup', 'pointercancel']) {
       $('tap-pad').addEventListener(type, (ev) => release(ev.timeStamp, 'pointer'));
     }
+    $('step-back').onclick = stepBack;
+    $('step-mode').onchange = () => { stop(); settings.stepMode = $('step-mode').checked; changed(false); };
     $('judge-timing').onchange = () => { settings.judgeTiming = $('judge-timing').checked; changed(false); if (lastTake && review) { review.noLane = !settings.judgeTiming; draw(); showReport(lastTake); } };
     // Controls and buttons that only matter when timing is judged.
     [$('check-length').closest('label'), $('tol').closest('.field'), $('min-hold-field'), $('btn-latency-take'), $('takes')].forEach((el) => { if (el) el.classList.add('timing-only'); });
@@ -320,6 +322,7 @@
     $('drill-delete').classList.toggle('hidden', !d.custom);
     $('drill-reset').classList.toggle('hidden', !(d.builtin && d.edited));
     $('drill-hint').textContent = (d.special ? d.hint : RP.walking.describe(settings.rules))
+      + (settings.stepMode && d.special ? ' Step mode checks one beat at a time, so it cannot be used with this drill.' : '')
       + (rulesChanged(d) ? ' These boxes differ from the saved drill: use Save as new or Update to keep them.' : '')
       + (settings.input === 'keys' ? ' Tapping has no pitch, so use the microphone or MIDI for this.' : '');
   }
@@ -327,6 +330,7 @@
   function syncUI() {
     syncDrill();
     $('judge-timing').checked = !!settings.judgeTiming;
+    $('step-mode').checked = !!settings.stepMode;
     document.body.classList.toggle('no-timing', !settings.judgeTiming);
     const songMode = settings.source === 'song' && SONGS.length > 0;
     $('sources').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === (songMode ? 'song' : 'random')));
@@ -409,7 +413,8 @@
   function setButtons() {
     $('btn-stop').disabled = !run;
     $('btn-listen').classList.toggle('active', !!run && run.mode === 'listen');
-    $('btn-record').classList.toggle('active', !!run && (run.mode === 'record' || run.mode === 'calibrate'));
+    $('btn-record').classList.toggle('active', !!run && (run.mode === 'record' || run.mode === 'calibrate' || run.mode === 'step'));
+    $('step-back').classList.toggle('hidden', !(run && run.mode === 'step'));
   }
 
   /* ---------------- pattern ---------------- */
@@ -629,12 +634,12 @@
     wrap.scrollTo({ top: Math.max(0, lineTop), behavior: 'smooth' });
   }
 
-  function moveCursor(i) {
+  function moveCursor(i, always) {
     const cur = $('cursor');
     const g = geom[i];
     if (!g) { cur.classList.add('hidden'); return; }
     follow(g); // the page still scrolls along with the music when the cursor is hidden
-    if (!settings.showCursor) { cur.classList.add('hidden'); return; }
+    if (!settings.showCursor && !always) { cur.classList.add('hidden'); return; }
     const paper = $('paper');
     cur.style.left = (paper.offsetLeft + g.x - 7) + 'px';
     cur.style.top = (paper.offsetTop + 10 + g.top - 14) + 'px';
@@ -689,6 +694,7 @@
     const r = run;
     run = null;
     if (r.input === 'mic' && (r.mode === 'record' || r.mode === 'calibrate')) RP.audio.stopCapture();
+    if (r.mode === 'step') RP.audio.onMicBlock(null);
     r.audio.stop();
     clearOverlay();
     setButtons();
@@ -806,6 +812,7 @@
   }
 
   RP.audio.onMidi((t, note, on) => {
+    if (run && run.mode === 'step' && run.input === 'midi') { if (on) stepNote(note); return; }
     if (!capturing('midi')) return;
     if (on) {
       run.played.push({ t, end: null, midi: note });
@@ -860,6 +867,89 @@
     });
   }
 
+  /* ---------------- step mode ---------------- */
+
+  // No tempo. The cursor waits on a beat until a note that fits that beat's rule is played, then moves on.
+  function stepBegin() {
+    const c = RP.audio.getCtx();
+    run = { mode: 'step', audio: RP.audio.startRun(false), pat: pattern, input: settings.input, played: [], step: { notes: [], wrong: 0, chord: null } };
+    review = { notes: {}, extras: [], noLane: true, pitch: {}, sharp: /^(G|D|A|E|B|F♯|F#|C♯|C#)(?![♭b])/.test(currentSong().key || '') };
+    $('walk-report').innerHTML = '';
+    followTop = null;
+    fitScore();
+    $('paper-wrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    setButtons();
+    if (run.input === 'mic') {
+      const live = RP.analysis.liveListener(c.sampleRate, settings.sensitivity);
+      RP.audio.onMicBlock((t, data) => { if (run && run.mode === 'step') live.push(data, t).forEach((n) => stepNote(Math.round(n.midi))); });
+    }
+    setStatus('Step mode: play the first note. Take as long as you like.');
+    stepShow();
+  }
+
+  const stepEvents = (pat) => pat.events.filter((e) => !e.rest && !e.tie);
+
+  // Redraw, put the cursor on the beat that is waiting, and sound its chord when the chord is new.
+  function stepShow() {
+    if (!run || run.mode !== 'step') return;
+    draw();
+    const st = run.step, e = stepEvents(run.pat)[st.notes.length];
+    if (!e) return;
+    moveCursor(e.index, true);
+    const ch = (run.pat.chords || []).filter((x) => x.start <= e.start + 1e-6).pop();
+    if (ch && ch !== st.chord && settings.hearChords && ch.root !== null && ch.root !== undefined) {
+      const when = RP.audio.getCtx().currentTime + 0.03;
+      RP.audio.tone(run.audio.out, 40 + ((ch.root - 4 + 12) % 12), when, 1.8, 0.1);
+      for (const iv of ch.tones || []) RP.audio.tone(run.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), when, 1.8, 0.05);
+    }
+    st.chord = ch || null;
+  }
+
+  // A note has been played (sounding pitch, as a MIDI number).
+  function stepNote(sounding) {
+    if (!run || run.mode !== 'step') return;
+    const st = run.step, midi = sounding + 12, res = RP.walking.stepCheck(run.pat, st.notes, midi, settings.rules);
+    if (!res) return;
+    const e = run.pat.events[res.index], name = NOTE_NAMES[((midi % 12) + 12) % 12];
+    const where = `Bar ${barNo(e.measure)}, beat ${Math.floor(e.pos / run.pat.meter.beat) + 1}`;
+    review.notes[res.index] = { color: MARK.hit, headColor: !res.ok ? MARK.miss : res.judged ? MARK.hit : '#111', missed: false, u0: 0, u1: 0, tip: `${where}: ${name}${res.label ? ' (' + res.label + ')' : ''} · ${res.why}` };
+    review.pitch[res.index] = { midi, text: res.label, want: null };
+    if (!res.ok) {
+      st.wrong++;
+      setStatus(`${where}: ${name} · ${res.why}. Try another note.`, true);
+      stepShow();
+      return;
+    }
+    st.notes.push(midi);
+    if (res.last) { stepDone(); return; }
+    setStatus(`${where}: ${name} · ${res.why}.`);
+    stepShow();
+  }
+
+  // Take back the last accepted note (and any wrong try showing on the beat after it).
+  function stepBack() {
+    if (!run || run.mode !== 'step') return;
+    const st = run.step, evs = stepEvents(run.pat), cur = evs[st.notes.length];
+    if (cur) { delete review.notes[cur.index]; delete review.pitch[cur.index]; }
+    if (!st.notes.length) { stepShow(); return; }
+    st.notes.pop();
+    const e = evs[st.notes.length];
+    delete review.notes[e.index]; delete review.pitch[e.index];
+    setStatus(`Back to bar ${barNo(e.measure)}, beat ${Math.floor(e.pos / run.pat.meter.beat) + 1}. Play it again.`);
+    stepShow();
+  }
+
+  function stepDone() {
+    const r = run, st = r.step;
+    run = null;
+    RP.audio.onMicBlock(null);
+    setTimeout(() => r.audio.stop(), 1500); // let the last chord ring out
+    clearOverlay();
+    setButtons();
+    draw();
+    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Press Record for another go.`);
+  }
+
   /* ---------------- transport ---------------- */
 
   async function listen() {
@@ -892,6 +982,10 @@
     }
     if (!pattern) return;
     stop();
+    if (settings.stepMode) {
+      if (settings.input === 'keys') { setStatus('Step mode has to hear which note you play, so it needs the microphone or MIDI. Choose one under Recording.', true); return; }
+      if (currentDrill().special) { setStatus('Step mode checks one beat at a time, and this drill is judged a bar at a time. Pick another drill, or turn Step mode off.', true); return; }
+    }
     try {
       await prepareInput();
     } catch (err) {
@@ -902,6 +996,7 @@
     review = null;
     draw();
     $('take-bar').classList.add('hidden');
+    if (settings.stepMode) { stepBegin(); return; }
     if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — tap along after the count-in…' : 'Recording — play along after the count-in…');
     startRun('record', {
       tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn,

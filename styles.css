@@ -330,3 +330,6 @@ main { min-width: 0; }
   main > .side .song-pick .btn { flex: 0 0 auto; }
   main > .side .rule-row select, main > .side .drill-save input { min-width: 0; }
 }
+
+/* Step mode toggle under the drill's rules. */
+.step-toggle { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .9rem; max-width: 100%; }

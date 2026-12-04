@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796336894">
+  <link rel="stylesheet" href="styles.css?v=1796344278">
 </head>
 <body>
   <header class="app-header">
@@ -215,6 +215,8 @@
           </div>
         </div>
       </div>
+      <label class="step-toggle" title="No tempo and no metronome. Press Record, then play one note at a time: a note that fits the rule for its beat turns green and the cursor moves on; a note that does not stays red until you find one that does."><input type="checkbox" id="step-mode"> Step mode: no tempo, each note must fit before you move on</label>
+      <button class="btn small hidden" id="step-back" title="Take back the last note that was accepted and play that beat again">← Back one note</button>
       <p id="drill-hint" class="hint drill-hint"></p>
       <div id="song-head" class="song-head hidden"></div>
       <div class="status-row">
@@ -293,13 +295,13 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796336894"></script>
-  <script src="js/rhythm.js?v=1796336894"></script>
-  <script src="js/notation.js?v=1796336894"></script>
-  <script src="js/audio.js?v=1796336894"></script>
-  <script src="js/analysis.js?v=1796336894"></script>
-  <script src="js/progress.js?v=1796336894"></script>
-  <script src="js/walking.js?v=1796336894"></script>
-  <script src="js/app.js?v=1796336894"></script>
+  <script src="songs.js?v=1796344278"></script>
+  <script src="js/rhythm.js?v=1796344278"></script>
+  <script src="js/notation.js?v=1796344278"></script>
+  <script src="js/audio.js?v=1796344278"></script>
+  <script src="js/analysis.js?v=1796344278"></script>
+  <script src="js/progress.js?v=1796344278"></script>
+  <script src="js/walking.js?v=1796344278"></script>
+  <script src="js/app.js?v=1796344278"></script>
 </body>
 </html>

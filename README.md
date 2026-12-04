@@ -12,7 +12,8 @@ latency calibration, note detection and timing report.
   shown in four boxes under the picker. Each box can be:
   - `1 3 5 7 2 4 6`: that degree of the chord sounding on the beat (the chord's own third, fifth and seventh where
     it has them, the rest from its scale);
-  - *(chord tone)*: the root, third, fifth or seventh;
+  - *(chord tone: 1 3 5 7)*: the root, third, fifth or seventh;
+  - *(triad: 1 3 5)*: the root, third or fifth only;
   - *(chromatic)*: a half step above or below the next note, or *(chromatic from above)* / *(chromatic from below)*;
   - *(nearest neighbor)*: the root, third or fifth, whichever is closest to the note before;
   - *(any)*: not judged.
@@ -26,6 +27,13 @@ latency calibration, note detection and timing report.
 - In 3/4 the three beats use boxes 1, 2 and 4: the last beat of the bar always takes the fourth box.
 - The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 2; with a chord
   on every beat each uses box 1. In general the count starts again wherever a new chord begins.
+- **Step mode** (the checkbox under the rule boxes) takes the tempo away. Press Record and play one note at a time:
+  a note that fits the rule for its beat turns green and the cursor moves on; a note that does not is shown in red
+  with the reason, and the cursor waits. There is no metronome and no count-in, and each chord sounds once when
+  you reach it (if "hear chords" is on). A leading rule is checked in two halves: the leading note is accepted when
+  it is a half step from some note that fits the next beat, and the next beat must then be the note it leads to.
+  **Back one note** takes back the last accepted note. Step mode needs the microphone or MIDI, and does not work
+  with drill 5, which is judged a bar at a time. It reads each note about a quarter of a second after the attack.
 - After a take the staff shows the notes it heard on a bass clef, with each note's degree in the chord under
   it. In a drill, green noteheads followed the rule and red ones did not (hover for the reason); a blue notehead beside a red one is a note that would have fitted. The lane under
   the staff still shows timing.
