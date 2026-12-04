@@ -26,13 +26,13 @@ const thirds = 'F3 G3 A3 Bb3  B3 A3 G3 F3  E3 G3 C4 F3  E3 G3 C4 B3';        // 
 
 console.log('-- built-in drills');
 // Beat 4 is judged in bars 1 to 3; the last beat of the exercise has nothing to lead into.
-expect('1 half step into the next bar / habit', habit, { drill: 'approach' }, '0/3');
+expect('1 half step into the next bar / habit', habit, { drill: 'approach' }, '1/3'); // B up to the C below it: a half step by note name, which is all that is checked
 expect('1 half step into the next bar / linear', linear, { drill: 'approach' }, '3/3');
 expect('2 chord tones on 1 and 3 / habit', habit, { drill: 'tones' }, '8/8');
 expect('2 chord tones on 1 and 3 / linear', linear, { drill: 'tones' }, '6/8');  // A over Cmaj7 (the 13th) and D over Cmaj7 (the 9th) are not chord tones
-expect('3 chromatic on 2 and 4 / habit', habit, { drill: 'chrom' }, '0/7');
+expect('3 chromatic on 2 and 4 / habit', habit, { drill: 'chrom' }, '1/7');
 expect('3 chromatic on 2 and 4 / linear', linear, { drill: 'chrom' }, '4/7');
-expect('4 nearest target / habit', habit, { drill: 'nearest' }, '0/3');           // bars 2 to 4; the first note has nothing before it
+expect('4 nearest target / habit', habit, { drill: 'nearest' }, '1/3');           // bars 2 to 4; B into C counts as a half step, whatever the octave
 expect('4 nearest target / linear', linear, { drill: 'nearest' }, '3/3');
 expect('5 no arpeggio bars or repeats / habit', habit, { drill: 'fresh' }, '0/4');
 expect('5 no arpeggio bars or repeats / linear', linear, { drill: 'fresh' }, '4/4');
@@ -40,10 +40,10 @@ expect('5 no arpeggio bars or repeats / linear', linear, { drill: 'fresh' }, '4/
 expect('6 / shaped', shaped, { drill: 'both' }, '11/11');
 expect('6 / anything on beat 2', woven, { drill: 'both' }, '11/11');
 expect('6 / beat 2 not even heard', 'D3 - F3 Gb3  G3 - B3 Db4  C4 - E4 B3  C4 - E4 A3', { drill: 'both' }, '11/11');
-expect('6 / habit', habit, { drill: 'both' }, '8/11');
+expect('6 / habit', habit, { drill: 'both' }, '9/11');
 expect('6 / linear', linear, { drill: 'both' }, '9/11');
 expect('7 third on beat 1 / thirds', thirds, { drill: 'third' }, '11/11');
-expect('7 third on beat 1 / habit', habit, { drill: 'third' }, '4/11');           // roots on beat 1 and no half-step leads: only the four beat 3s count
+expect('7 third on beat 1 / habit', habit, { drill: 'third' }, '5/11');           // roots on beat 1; the four beat 3s count, and B into C (any octave)
 expect('7 third on beat 1 / shaped', shaped, { drill: 'third' }, '7/11');         // right shape, but every bar starts on the root
 expect('free chorus', habit, { drill: 'free' }, 'free');
 expect('a missed note counts against', 'D3 E3 F3 -  G3 A3 B3 Db4  C4 B3 A3 Ab3  G3 E3 D3 Db3', { drill: 'approach' }, '2/3');
@@ -115,6 +115,8 @@ check('nearest chord tone: after C4 the suggestion is B, a half step down', want
 check('top of the range: F4 written (F3 sounding) is accepted', score(one, 'D3 F3 A3 E4  F4 A3 G3 F3', NC), '1/1');
 check('above the range: G4 after F4 is refused though it is the root and close', score(one, 'D3 F3 A3 F4  G4 A3 G3 F3', NT), '0/1');
 check('above the range: the suggestion is the D below, not the G above', wants(one, 'D3 F3 A3 F4  G4 A3 G3 F3', NT), [midi('D4')]);
+check('nearest chord tone: B heard an octave low after C still counts as the half step down', score(one, 'D3 F3 A3 C4  B2 A3 G3 F3', NC), '1/1');
+check('nearest triad: a real leap to the root is still refused in any octave', score(one, 'D3 F3 A3 C4  G2 A3 G3 F3', NT), '0/1');
 console.log('-- chord tone (1 3 5 7) against triad (1 3 5)');
 check('the seventh counts as a chord tone', score(one, 'C4 F3 A3 C4  F3 A3 G3 F3', ['tone', 'any', 'any', 'any']), '2/2');
 check('the seventh is not in the triad', score(one, 'C4 F3 A3 C4  F3 A3 G3 F3', ['triad', 'any', 'any', 'any']), '0/2');
@@ -190,6 +192,14 @@ const a7dm = barsPattern([[[0, A7]], [[0, DM]]]);
 check('scale steps come from the current chord: F sharp over A7 into F', score(a7dm, 'A3 Db4 Gb3 E3  F3 A3 D3 F3', ['any', 'any', 'tu1', 'tcb']), '2/2');
 check('and G, the step above F in the next chord, is refused', score(a7dm, 'A3 Db4 G3 E3  F3 A3 D3 F3', ['any', 'any', 'tu1', 'tcb']), '1/2');
 check('step mode agrees', [step(a7dm, 'A3 Db4', 'Gb3', ['3', 'any', 'tu1', 'tcb']), step(a7dm, 'A3 Db4', 'G3', ['3', 'any', 'tu1', 'tcb'])], [true, false]);
+
+check('octaves do not matter: Bb above the staff and Ab at the bottom both approach A', score(barsPattern([[[0, { label: 'C7', root: 0, tones: [4, 7, 10] }]], [[0, { label: 'F7', root: 5, tones: [4, 7, 10] }]]]), 'E3 F3 Bb3 Ab2  A3 C3 F3 A3', ['3', 'any', 'tu1', 'tcb']), '4/4');
+check('half step into next, an octave away', score(one, 'D3 F3 A3 Bb2  B3 D3 G3 F3', ['any', 'any', 'any', 'chrom']), '1/1');
+check('step mode: the low Ab is accepted after the high Bb', step(barsPattern([[[0, { label: 'C7', root: 0, tones: [4, 7, 10] }]], [[0, { label: 'F7', root: 5, tones: [4, 7, 10] }]]]), 'E3 F3 Bb3', 'Ab2', ['3', 'any', 'tu1', 'tcb']), true);
+
+check('half step above the target: C into B', score(one, 'D3 F3 A3 C4  B3 D3 G3 F3', ['any', 'any', 'any', 'tca']), '1/1');
+check('half step above the target: Bb is below it, so it is refused', score(one, 'D3 F3 A3 Bb3  B3 D3 G3 F3', ['any', 'any', 'any', 'tca']), '0/1');
+check('step mode: Ab is a half step above G, the root of G7', step(one, 'D3 F3 A3', 'Ab3', ['1', 'any', 'any', 'tca']), true);
 
 console.log('-- target rules in step mode');
 check('beat 3: C is a scale step above B, a chord tone of G7', step(one, 'D3 F3', 'C4', OU), true);

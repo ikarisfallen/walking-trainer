@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796414753">
+  <link rel="stylesheet" href="styles.css?v=1796417790">
 </head>
 <body>
   <header class="app-header">
@@ -12,11 +12,11 @@
     <div class="transport">
       <button id="btn-new" class="btn" title="New pattern (N)">⟳ New</button>
       <button id="btn-listen" class="btn" title="Listen (L)">▶ Listen</button>
-      <button id="btn-record" class="btn btn-rec" title="Record a take (R)">● Record</button>
+      <button id="btn-record" class="btn btn-rec" title="Start a take (R)">● Start</button>
       <button id="btn-again" class="btn" title="Record the same pattern again, ignoring Random song and New rhythm (T)">↻ Try again</button>
       <div class="rec-opts">
-        <label class="click-eighths" id="rec-new-song-label" title="Each Record picks a random song and writes a new rhythm on it"><input type="checkbox" id="rec-new-song"> Random song</label>
-        <label class="click-eighths hidden" title="Each Record writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
+        <label class="click-eighths" id="rec-new-song-label" title="Each Start picks a random song and writes a new rhythm on it"><input type="checkbox" id="rec-new-song"> Random song</label>
+        <label class="click-eighths hidden" title="Each Start writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
       </div>
       <button id="btn-stop" class="btn" title="Stop (Esc)" disabled>■ Stop</button>
     </div>
@@ -51,7 +51,7 @@
           <option value="chart">Slashes, rhythm above</option>
         </select></label>
           <label class="bars-pick" title="Under each bar: the count (1 &amp; 2 &amp; …), with a circle around the part of the count each note lasts"><input type="checkbox" id="count-dots"> Show count</label>
-          <label class="bars-pick" title="Highlight each note as it's played during Listen and Record. Off: you keep your own place (the score still scrolls)"><input type="checkbox" id="show-cursor"> Show cursor</label>
+          <label class="bars-pick" title="Highlight each note as it's played during Listen and a take. Off: you keep your own place (the score still scrolls)"><input type="checkbox" id="show-cursor"> Show cursor</label>
         </div>
       </section>
       <section class="card">
@@ -145,7 +145,7 @@
           <div class="seg" id="inputs">
             <button data-v="mic">Audio</button>
             <button data-v="midi">MIDI</button>
-            <button data-v="keys">Fingerboard</button>
+            <button data-v="keys">Type notes</button>
           </div>
         </div>
         <div class="field" id="mic-device-field">
@@ -215,7 +215,7 @@
           </div>
         </div>
       </div>
-      <label class="step-toggle" title="No tempo and no metronome. Press Record, then play one note at a time: a note that fits the rule for its beat turns green and the cursor moves on; a note that does not stays red until you find one that does."><input type="checkbox" id="step-mode"> Step mode: no tempo, each note must fit before you move on</label>
+      <label class="step-toggle" title="No tempo and no metronome. Press Start, then play one note at a time: a note that fits the rule for its beat turns green and the cursor moves on; a note that does not stays red until you find one that does."><input type="checkbox" id="step-mode"> Step mode: no tempo, each note must fit before you move on</label>
       <p id="step-warn" class="step-warn hidden" role="status"></p>
       <button class="btn small hidden" id="step-back" title="Take back the last note that was accepted and play that beat again">← Back one note</button>
       <p id="drill-hint" class="hint drill-hint"></p>
@@ -259,7 +259,7 @@
         <div id="cursor" class="cursor hidden"></div>
         <div id="count" class="count hidden"></div>
       </div>
-      <div id="tap-pad" class="fingerboard hidden" role="group" aria-label="Fingerboard: five strings, nut on the left, open strings to an octave up"></div>
+      <div id="tap-pad" class="typed-pad hidden"><span>Type the notes: <kbd>A</kbd>–<kbd>G</kbd> natural, <kbd>Shift</kbd> + letter sharp, <kbd>Alt</kbd> + letter flat.</span><span id="typed-last" aria-live="polite"></span></div>
 
 
       </div>
@@ -296,13 +296,13 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796414753"></script>
-  <script src="js/rhythm.js?v=1796414753"></script>
-  <script src="js/notation.js?v=1796414753"></script>
-  <script src="js/audio.js?v=1796414753"></script>
-  <script src="js/analysis.js?v=1796414753"></script>
-  <script src="js/progress.js?v=1796414753"></script>
-  <script src="js/walking.js?v=1796414753"></script>
-  <script src="js/app.js?v=1796414753"></script>
+  <script src="songs.js?v=1796417790"></script>
+  <script src="js/rhythm.js?v=1796417790"></script>
+  <script src="js/notation.js?v=1796417790"></script>
+  <script src="js/audio.js?v=1796417790"></script>
+  <script src="js/analysis.js?v=1796417790"></script>
+  <script src="js/progress.js?v=1796417790"></script>
+  <script src="js/walking.js?v=1796417790"></script>
+  <script src="js/app.js?v=1796417790"></script>
 </body>
 </html>

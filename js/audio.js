@@ -60,6 +60,35 @@
     }
   }
 
+  // The Lead voice of the song practice app: the clean electric guitar of the nbrosowsky/tonejs-instruments pack,
+  // with the same sampler settings and bus level. Its samples are fetched from that site the first time it is
+  // asked for, so it needs a connection; until they arrive (or if they never do) lead() falls back to the piano.
+  const LEAD_URL = 'https://nbrosowsky.github.io/tonejs-instruments/samples/guitar-electric/';
+  const LEAD_SAMPLES = { 'C#2': 'Cs2', E2: 'E2', 'F#2': 'Fs2', A2: 'A2', C3: 'C3', 'D#3': 'Ds3', 'F#3': 'Fs3', A3: 'A3', C4: 'C4', 'D#4': 'Ds4', 'F#4': 'Fs4', A4: 'A4', C5: 'C5', 'D#5': 'Ds5', 'F#5': 'Fs5', A5: 'A5', C6: 'C6' };
+  let leadBuffers = null, leadLoad = null, leadBus = null;
+  function leadReady() {
+    getCtx();
+    if (!window.Tone || !reverb) return Promise.resolve(false);
+    if (!leadLoad) {
+      leadLoad = Promise.all(Object.entries(LEAD_SAMPLES).map(([note, file]) => new Promise((res) => {
+        const b = new Tone.ToneAudioBuffer(LEAD_URL + file + '.mp3', () => res([note, b]), () => res(null));
+      }))).then((list) => {
+        const got = list.filter(Boolean);
+        if (got.length < 6) { console.warn('Lead samples unavailable.'); leadLoad = null; return false; }
+        leadBus = new Tone.Gain(0.4).connect(reverb);
+        leadBuffers = Object.fromEntries(got);
+        return true;
+      });
+    }
+    return leadLoad;
+  }
+  // A note on the Lead voice (or on the piano while the Lead is not loaded). Same arguments as tone().
+  function lead(out, midi, when, dur, peak) {
+    if (!leadBuffers) { tone(out, midi, when, dur, peak); return; }
+    if (!out.lead) out.lead = new Tone.Sampler({ urls: leadBuffers, release: 0.6, volume: -2 }).connect(leadBus);
+    out.lead.triggerAttackRelease(Tone.Frequency(Math.round(midi), 'midi').toNote(), Math.max(0.03, dur), when, Math.min(1, peak * 2.5));
+  }
+
   // Resolves true when the piano can play, false if its samples failed to load.
   function pianoReady() {
     getCtx();
@@ -95,7 +124,7 @@
       stop() {
         out.gain.cancelScheduledValues(c.currentTime);
         out.gain.setTargetAtTime(0, c.currentTime, 0.01);
-        const samplers = [out.sampler, backing && backing.sampler].filter(Boolean);
+        const samplers = [out.sampler, out.lead, backing && backing.sampler].filter(Boolean);
         samplers.forEach((s) => s.volume.rampTo(-Infinity, 0.08));
         setTimeout(() => { out.disconnect(); samplers.forEach((s) => s.dispose()); }, 200);
       },
@@ -316,7 +345,7 @@
 
   RP.audio = {
     wav,
-    getCtx, pianoReady, pianoLoaded, startRun, click, setClickVolume, setBackingVolume, tone, perfToCtx,
+    getCtx, pianoReady, pianoLoaded, leadReady, lead, startRun, click, setClickVolume, setBackingVolume, tone, perfToCtx,
     openMic, listInputs, startCapture, stopCapture, micLevel, onMicBlock,
     openMidi, midiInputCount, onMidi, playBuffer,
   };

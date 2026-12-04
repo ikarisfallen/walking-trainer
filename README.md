@@ -16,15 +16,16 @@ latency calibration, note detection and timing report.
   - *(triad: 1 3 5)*: the root, third or fifth only;
   - the *target* rules, which are measured from the **target**: the first note you play on the next chord (or in the
     next bar, when the chord carries on), however many beats away it is. *scale step above target* and *below*,
-    *2 scale steps above target* and *below*, *half step below target*, and *any target approach*.
-    Scale steps come from the scale of the chord you are playing over, not the target's chord. Drills 8 to 11 use them: over then under, under
+    *2 scale steps above target* and *below*, *half step above target*, *half step below target*, and *any target approach*.
+    Scale steps come from the scale of the chord you are playing over, not the target's chord. These rules and the
+    *half step into next* rules go by note name, so an approach note counts in any octave. Drills 8 to 11 use them: over then under, under
     then over, walk down and walk up into the target. In step mode an approach note is accepted when some note that
     fits the target beat is approached correctly by every approach note so far, and the target must then be that note;
   - *half step into next*: a half step above or below the note you play next, or the *from above* / *from below*
     versions. These look ahead;
   - *nearest triad*: the root, third or fifth, whichever is closest to the note you just played.
     These look back, so they never depend on what comes next (this was called
-    *(nearest neighbor)*), and *nearest chord tone*: the same with the seventh allowed too. Neither ever asks for,
+    *(nearest neighbor)*), and *nearest chord tone*: the same with the seventh allowed too. They measure from the note before by note name, reading each note in the octave closest to it inside F1 to F3, so a note heard an octave out still counts. Neither ever asks for,
     or accepts, a note above F3 as it sounds (written F4);
   - *(any)*: not judged.
 - Picking a drill fills in the boxes. Changing a box changes what the next take is judged on straight away. Type a
@@ -37,7 +38,7 @@ latency calibration, note detection and timing report.
 - In 3/4 the three beats use boxes 1, 2 and 4: the last beat of the bar always takes the fourth box.
 - The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 2; with a chord
   on every beat each uses box 1. In general the count starts again wherever a new chord begins.
-- **Step mode** (the checkbox under the rule boxes) takes the tempo away. Press Record and play one note at a time:
+- **Step mode** (the checkbox under the rule boxes) takes the tempo away. Press Start and play one note at a time:
   a note that fits the rule for its beat turns green and the cursor moves on; a note that does not is shown in red
   with the reason, and the cursor waits. There is no metronome and no count-in, and each chord sounds once when
   you reach it (if "hear chords" is on). A leading rule is checked in two halves: the leading note is accepted when
@@ -58,7 +59,7 @@ latency calibration, note detection and timing report.
   centre the take was and how many notes strayed more than 25 cents from there.
 - The pitch of each note is read over the whole note and told apart from a string that is still ringing
   (`pitchOver` in `js/analysis.js`; `node tools/test-pitch.js` measures it on a simulated bass).
-- Without an instrument plugged in, the on-screen fingerboard (below) enters pitched notes, so drills and step mode work with it too.
+- Without an instrument plugged in, notes can be typed by letter name (below), so drills and step mode work with that too.
 
 `js/walking.js` holds the judging and has no audio or page code; `node tools/test-walking.js` checks it on
 lines whose verdicts are known. Nothing here has been tried with a real bass yet.
@@ -125,12 +126,12 @@ it open. The Progress card always sits below the score.
    pattern during take* and to **Play back take**. Exercises have roots only,
    so they use a major triad. The score scrolls inside its own
    white box (the controls stay where they are), and only when it's too tall
-   to fit: then, during Listen and Record, it keeps the line you're on at the
+   to fit: then, during Listen and a take, it keeps the line you're on at the
    top so the lines after it are in view.
-5. **Record** (R) — count-in, then play along. With **Random song** ticked
-   (next to Record), each Record first picks a random song and writes a new
+5. **Start** (R) — count-in, then play along. With **Random song** ticked
+   (next to Start), each Start first picks a random song and writes a new
    rhythm on it; with **New rhythm** ticked, it writes a new rhythm on the same
-   song (or a new exercise). So you can keep pressing Record for fresh
+   song (or a new exercise). So you can keep pressing Start for fresh
    sight-reading. **Try again** (T) records the same pattern again, whatever
    those boxes say. Input can be:
    - **Audio** — pick a mic or USB device (such as a Mustang Micro) under *Audio
@@ -139,9 +140,12 @@ it open. The Progress card always sits below the score.
      single notes, not strummed chords). Use headphones so the click doesn't
      bleed into the mic.
    - **MIDI** — any connected keyboard/controller (Chrome / Edge). Exact timing and pitch.
-   - **Fingerboard** — a five-string fingerboard under the score, tuned in fifths (F C G D A, the nut on the
-     left, the highest string on top), with a button for every half step from the open string to an octave up.
-     Press a button on the note, hold it, release at the end of its value. It works in step mode as well.
+   - **Type notes** — type the note names on the computer keyboard: A to G for the natural, Shift + letter for
+     the sharp, Alt + letter for the flat. A typed note has no octave, so the first goes in the lowest octave of
+     the range (F1 to F3) and each one after that in the octave closest to the note before. Press on the note,
+     hold, release at the end of its value; it works in step mode as well. While a take or step mode is running
+     this way the app's N, L, R and T shortcuts are off (Esc still stops) and the browser's Alt shortcuts are
+     cancelled.
 
    Tick **Chords during take** to hear the chords held in the background while
    you record (without the rhythm on top; *Hear the pattern during take* plays
@@ -178,7 +182,7 @@ the count-in and the whole take, whether or not the metronome is audible —
 handy with *Metronome during take* off to keep the click out of the mic.
 
 **Clicks** (Settings → Metronome & feel) picks what the metronome plays, for
-Listen and Record: **Beats** (every beat), **8ths** (every "&" too, softer and
+Listen and a take: **Beats** (every beat), **8ths** (every "&" too, softer and
 lower than the beat, including the count-in), or **2 & 4** (only the even beats,
 like a jazz hi-hat; the count-in still clicks every beat so you can find 1, and
 the beat light keeps flashing every beat). Calibrate always clicks beats only. The **Click** slider (Settings → Metronome & feel) sets the metronome volume (0–200%, 100% is
@@ -225,7 +229,7 @@ on (rests 0% for continuous lines, 20–35% for broken ones), pick a Feel, 8 or
 the tempo.
 
 **Show cursor** (on by default, Score section) highlights each note as
-it's played during Listen and Record. Turn it off to keep your place yourself,
+it's played during Listen and a take. Turn it off to keep your place yourself,
 as in a real reading; the score still scrolls line by line.
 
 **Esc** stops; **Space** toggles Listen.

@@ -16,7 +16,9 @@
   };
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  const FB_STRINGS = [57, 50, 43, 36, 29]; // the fingerboard's open strings as they sound, top row first: A3 D3 G2 C2 F1
+  // Typed notes: the letter keys A to G, by where the key is (so Alt and other layouts do not change them).
+  const TYPED = { KeyC: 0, KeyD: 2, KeyE: 4, KeyF: 5, KeyG: 7, KeyA: 9, KeyB: 11 };
+  const TYPE_LOW = 29, TYPE_HIGH = 53; // typed notes sound between F1 and F3
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
     drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
@@ -249,33 +251,6 @@
     $('btn-heard').onclick = () => replay(true);
     $('btn-save-audio').onclick = saveAudio;
     $('btn-latency-take').onclick = latencyFromTake;
-    // The fingerboard: five strings in fifths, the nut on the left, the highest string on top, every half step from
-    // the open string to an octave above it (the top of a cello's fifth position). Pitches are as they sound.
-    FB_STRINGS.forEach((open) => {
-      for (let k = 0; k <= 12; k++) {
-        const b = document.createElement('button'), m = open + k, name = NOTE_NAMES[m % 12];
-        b.type = 'button'; b.textContent = name; b.dataset.midi = m;
-        b.className = 'fb-note' + (k === 0 ? ' open' : '') + (name.length > 1 ? ' acc' : '');
-        b.setAttribute('aria-label', `${name}${Math.floor(m / 12) - 1}, ${k === 0 ? 'open string' : k + (k === 1 ? ' half step' : ' half steps') + ' up'}`);
-        $('tap-pad').append(b);
-      }
-    });
-    $('tap-pad').addEventListener('pointerdown', (ev) => {
-      const b = ev.target.closest('.fb-note');
-      if (!b) return;
-      ev.preventDefault();
-      try { b.setPointerCapture(ev.pointerId); } catch (e) { /* the pointer is already gone */ }
-      b.classList.add('flash');
-      tap(ev.timeStamp, +b.dataset.midi);
-    });
-    for (const type of ['pointerup', 'pointercancel']) {
-      $('tap-pad').addEventListener(type, (ev) => {
-        const b = ev.target.closest('.fb-note');
-        if (!b) return;
-        b.classList.remove('flash');
-        release(ev.timeStamp, +b.dataset.midi);
-      });
-    }
     $('step-back').onclick = stepBack;
     $('step-mode').onchange = () => { stop(); settings.stepMode = $('step-mode').checked; changed(false); };
     $('judge-timing').onchange = () => { settings.judgeTiming = $('judge-timing').checked; changed(false); if (lastTake && review) { review.noLane = !settings.judgeTiming; draw(); showReport(lastTake); } };
@@ -474,7 +449,7 @@
     takes = [];
     lastTake = null;
     $('take-bar').classList.add('hidden');
-    setStatus('Press Listen (L) to hear the changes, or Record (R) and walk through them.');
+    setStatus('Press Listen (L) to hear the changes, or Start (R) and walk through them.');
     const head = $('song-head');
     head.classList.toggle('hidden', !songMode);
     if (songMode) {
@@ -838,18 +813,30 @@
 
   const capturing = (input) => run && (run.mode === 'record' || run.mode === 'calibrate') && run.input === input;
 
-  // Pressing a note on the fingerboard starts it (midi: its sounding pitch); letting go ends it.
-  function tap(perfMs, midi) {
-    const step = run && run.mode === 'step' && run.input === 'keys';
-    if (!step && !capturing('keys')) return;
-    try { if (run.audio && run.audio.out) RP.audio.tone(run.audio.out, midi + 12, RP.audio.getCtx().currentTime + 0.01, 0.5, 0.12); } catch (e) { /* no sound is not a reason to lose the note */ }
-    if (step) { stepNote(midi); return; }
-    run.played.push({ t: RP.audio.perfToCtx(perfMs), end: null, key: midi, midi });
+  // A typed letter has no octave. The first note goes in the lowest octave of the range; each one after that goes
+  // in the octave closest to the note before it, inside the range.
+  function typedMidi(pc) {
+    const st = run.mode === 'step' ? run.step.notes : null;
+    const prev = st ? (st.length ? st[st.length - 1] - 12 : null) : (run.lastTyped === undefined ? null : run.lastTyped);
+    let m;
+    if (prev === null) { m = TYPE_LOW; while (((m % 12) + 12) % 12 !== pc) m++; }
+    else { m = prev + ((((pc - prev) % 12) + 12 + 6) % 12) - 6; if (m < TYPE_LOW) m += 12; if (m > TYPE_HIGH) m -= 12; }
+    run.lastTyped = m;
+    return m;
   }
 
-  function release(perfMs, midi) {
+  // Typing a note starts it (midi: its sounding pitch; key: which key, so letting go of that key ends it).
+  function tap(perfMs, midi, key) {
+    const step = run && run.mode === 'step' && run.input === 'keys';
+    if (!step && !capturing('keys')) return;
+    try { if (run.audio && run.audio.out) RP.audio.lead(run.audio.out, midi + 12, RP.audio.getCtx().currentTime + 0.01, 0.5, 0.22); } catch (e) { /* no sound is not a reason to lose the note */ }
+    if (step) { stepNote(midi); return; }
+    run.played.push({ t: RP.audio.perfToCtx(perfMs), end: null, key, midi });
+  }
+
+  function release(perfMs, key) {
     if (!capturing('keys')) return;
-    const p = run.played.slice().reverse().find((x) => x.key === midi && x.end === null);
+    const p = run.played.slice().reverse().find((x) => x.key === key && x.end === null);
     if (p) p.end = RP.audio.perfToCtx(perfMs);
   }
 
@@ -925,6 +912,7 @@
       const live = RP.analysis.liveListener(c.sampleRate, settings.sensitivity);
       RP.audio.onMicBlock((t, data) => { if (run && run.mode === 'step') live.push(data, t).forEach((n) => stepNote(Math.round(n.midi))); });
     }
+    RP.audio.leadReady(); // the Lead voice for the notes played; the piano stands in until it has loaded
     setStatus('Step mode: play the first note. Take as long as you like.');
     stepShow();
   }
@@ -943,11 +931,41 @@
     moveCursor(e.index, true);
     const ch = (run.pat.chords || []).filter((x) => x.start <= e.start + 1e-6).pop();
     if (ch && ch !== st.chord && settings.hearChords && ch.root !== null && ch.root !== undefined) {
-      const when = RP.audio.getCtx().currentTime + 0.03;
+      const when = Math.max(RP.audio.getCtx().currentTime + 0.03, (st.busyUntil || 0) + 0.1);
       RP.audio.tone(run.audio.out, 40 + ((ch.root - 4 + 12) % 12), when, 1.8, 0.1);
       for (const iv of ch.tones || []) RP.audio.tone(run.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), when, 1.8, 0.05);
     }
     st.chord = ch || null;
+  }
+
+  // The chord sounding at an event.
+  const chordAt = (pat, e) => (pat.chords || []).filter((x) => x.start <= e.start + 1e-6).pop() || null;
+
+  // Playback in step mode. When the note just accepted is the first of a new bar or chord, play what led to it: the
+  // chord before as one piano stab with the notes entered over it as quarter notes on the Lead voice, then the new
+  // chord with this note. The very last note of the exercise has nothing after it, so its own bar is played then.
+  function stepEcho() {
+    const st = run.step, evs = stepEvents(run.pat), last = st.notes.length - 1;
+    const starts = (k) => k === 0 || evs[k].measure !== evs[k - 1].measure || chordAt(run.pat, evs[k]) !== chordAt(run.pat, evs[k - 1]);
+    const atEnd = last === evs.length - 1, landing = last > 0 && starts(last);
+    if (!landing && !atEnd) return;
+    // The notes to play: the stretch before the landing note, then the landing note; or, at the end, the last stretch.
+    let from = landing ? last - 1 : last;
+    while (!starts(from)) from--;
+    const to = last, beat = 60 / (settings.tempo || 80), now = RP.audio.getCtx().currentTime;
+    const when = Math.max(now + 0.25, st.busyUntil || 0);
+    const stab = (ch, t, dur) => {
+      if (!ch || ch.root === null || ch.root === undefined) return;
+      RP.audio.tone(run.audio.out, 40 + ((ch.root - 4 + 12) % 12), t, dur, 0.09);
+      for (const iv of ch.tones || []) RP.audio.tone(run.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t, dur, 0.05);
+    };
+    try {
+      for (let k = from; k <= to; k++) {
+        if (k === from || starts(k)) { let n = 1; while (k + n <= to && !starts(k + n)) n++; stab(chordAt(run.pat, evs[k]), when + (k - from) * beat, Math.max(n, k === to ? 2 : 1) * beat); }
+        RP.audio.lead(run.audio.out, st.notes[k], when + (k - from) * beat, (k === to ? 2 : 0.95) * beat, 0.28);
+      }
+    } catch (e) { /* no sound is not a reason to stop the exercise */ }
+    st.busyUntil = when + (to - from + 2) * beat;
   }
 
   // A note has been played (sounding pitch, as a MIDI number).
@@ -966,6 +984,7 @@
       return;
     }
     st.notes.push(midi);
+    stepEcho();
     if (res.last) { stepDone(); return; }
     setStatus(`${where}: ${name} · ${res.why}.`);
     stepShow();
@@ -988,12 +1007,12 @@
     const r = run, st = r.step;
     run = null;
     RP.audio.onMicBlock(null);
-    setTimeout(() => r.audio.stop(), 1500); // let the last chord ring out
+    setTimeout(() => r.audio.stop(), Math.max(1500, ((st.busyUntil || 0) - RP.audio.getCtx().currentTime) * 1000 + 1200)); // let the last chord's playback finish
     clearOverlay();
     setButtons();
     if (review) review.target = null;
     draw();
-    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Press Record for another go.`);
+    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Press Start for another go.`);
   }
 
   /* ---------------- transport ---------------- */
@@ -1042,7 +1061,7 @@
     draw();
     $('take-bar').classList.add('hidden');
     if (settings.stepMode) { stepBegin(); return; }
-    if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — play along on the fingerboard after the count-in…' : 'Recording — play along after the count-in…');
+    if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — type the notes along after the count-in…' : 'Recording — play along after the count-in…');
     startRun('record', {
       tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn,
       metronome: settings.metronome, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, clickMode: settings.clickMode, onStart: beginCapture,
@@ -1346,7 +1365,7 @@
   function walkHtml(rep) {
     const w = rep.walk; if (!w) return '';
     const f = w.free, pat = rep.pat, esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    if (!f.heard) return '<p class="muted">No pitches were heard, so the line could not be judged. ' + (rep.input === 'keys' ? 'Press the notes on the fingerboard under the score.' : 'Check the input and the level meter.') + '</p>';
+    if (!f.heard) return '<p class="muted">No pitches were heard, so the line could not be judged. ' + (rep.input === 'keys' ? 'Type the notes: A to G, Shift for sharp, Alt for flat.' : 'Check the input and the level meter.') + '</p>';
     const of = (c) => `${c.ok} of ${c.total}`, name = (m) => NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
     const where = (b) => `bar ${RP.notation.barNumber(pat, b.measure)}, beat ${b.pos + 1}`;
     let h = '';
@@ -1452,8 +1471,20 @@
   /* ---------------- keyboard, resize, meter ---------------- */
 
   document.addEventListener('keydown', (ev) => {
-    if (run && (run.mode === 'record' || run.mode === 'calibrate') && run.input === 'keys') {
-      if (ev.key === 'Escape') { stop(); ev.preventDefault(); }
+    // While a take or step mode is running on typed notes, the letters A to G enter notes: plain for the natural,
+    // with Shift for the sharp, with Alt for the flat. The browser's own Alt shortcuts (Alt+D, Alt+F, Alt+E and the
+    // menu that Alt alone can open) are cancelled for that time; the app's shortcuts are off too, except Esc.
+    if (run && (run.mode === 'record' || run.mode === 'calibrate' || run.mode === 'step') && run.input === 'keys') {
+      if (ev.key === 'Escape') { stop(); ev.preventDefault(); return; }
+      if (ev.key === 'Alt') { ev.preventDefault(); return; }
+      if (ev.ctrlKey || ev.metaKey) return;
+      ev.preventDefault();
+      const nat = TYPED[ev.code];
+      if (nat === undefined || ev.repeat) return;
+      const pc = (nat + (ev.shiftKey ? 1 : 0) - (ev.altKey ? 1 : 0) + 12) % 12, m = typedMidi(pc);
+      $('tap-pad').classList.add('flash');
+      $('typed-last').textContent = ev.code.slice(3) + (ev.shiftKey && !ev.altKey ? '♯' : ev.altKey && !ev.shiftKey ? '♭' : '');
+      tap(ev.timeStamp, m, ev.code);
       return;
     }
     const tag = ev.target.tagName;
@@ -1468,7 +1499,13 @@
     else return;
     ev.preventDefault();
   });
-
+  document.addEventListener('keyup', (ev) => {
+    const typing = run && (run.mode === 'record' || run.mode === 'calibrate' || run.mode === 'step') && run.input === 'keys';
+    if (typing && ev.key === 'Alt') ev.preventDefault(); // or letting go of Alt puts the focus on the browser's menu
+    if (TYPED[ev.code] === undefined) return;
+    $('tap-pad').classList.remove('flash');
+    release(ev.timeStamp, ev.code);
+  });
 
   // Settings: a drawer on the left when the window is wide, a fold-out under
   // the score when it's narrow. Each remembers whether you left it open.

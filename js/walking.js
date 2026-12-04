@@ -23,13 +23,13 @@
     ['near', 'nearest triad', G3], ['nearc', 'nearest chord tone', G3],
     ['chrom', 'half step into next', G4], ['above', 'half step above next', G4], ['below', 'half step below next', G4],
     ['tu1', 'scale step above target', G5], ['td1', 'scale step below target', G5], ['tu2', '2 scale steps above target', G5], ['td2', '2 scale steps below target', G5],
-    ['tcb', 'half step below target', G5], ['tap', 'any target approach', G5],
+    ['tca', 'half step above target', G5], ['tcb', 'half step below target', G5], ['tap', 'any target approach', G5],
   ];
   // "Target" rules are measured from the target: the first note of the next chord (or of the next bar, when the chord
   // carries on), however many beats away that is. Each lists which of the notes round the target it accepts.
-  const TARGET = { tu1: ['u1'], td1: ['d1'], tu2: ['u2'], td2: ['d2'], tcb: ['cb'], tap: ['u1', 'd1', 'u2', 'd2', 'cb'] };
+  const TARGET = { tu1: ['u1'], td1: ['d1'], tu2: ['u2'], td2: ['d2'], tca: ['ca'], tcb: ['cb'], tap: ['u1', 'd1', 'u2', 'd2', 'ca', 'cb'] };
   const isTarget = (r) => Object.prototype.hasOwnProperty.call(TARGET, r);
-  const WANT = { tu1: 'a scale step above', td1: 'a scale step below', tu2: 'two scale steps above', td2: 'two scale steps below', tcb: 'a half step below', tap: 'one or two scale steps above or below, or a half step below,' };
+  const WANT = { tu1: 'a scale step above', td1: 'a scale step below', tu2: 'two scale steps above', td2: 'two scale steps below', tca: 'a half step above', tcb: 'a half step below', tap: 'one or two scale steps or a half step above or below' };
   const ANY = ['any', 'any', 'any', 'any'];
   // Built-in drills. `special` drills are judged a whole bar at a time, so the four rules do not describe them.
   const DRILLS = [
@@ -53,10 +53,10 @@
   function describe(rules) {
     const r = cleanRules(rules);
     if (r.every((x) => x === 'any')) return 'Walk however you like. The report describes the line; nothing is marked right or wrong.';
-    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before, no higher than F3' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before, no higher than F3'
+    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before (any octave; measured inside F1 to F3)' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before (any octave; measured inside F1 to F3)'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : isTarget(x) ? `${WANT[x]} the target` : `the ${ORD[x]} of the chord`;
-    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from the scale of the chord you are on when you play the approach note.' : '') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
+    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from the scale of the chord you are on when you play the approach note. Any octave counts.' : '') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
   }
 
   // Name of an interval above the root, in the chord's own terms.
@@ -134,19 +134,25 @@
   // one and two scale steps above and below, and the half step below. The scale is that of the chord sounding on tb
   // (the current chord, not the target's), with its chord tones added.
   function around(tb, T) {
-    if (!tb.known) return { cb: T - 1 };
+    if (!tb.known) return { ca: T + 1, cb: T - 1 };
     const set = scaleOf(tb.tones).concat([0], tb.tones).map((x) => mod(x, 12)), deg = mod(T - tb.root, 12);
     const up = (from) => { for (let k = 1; k <= 12; k++) if (set.includes(mod(from + k, 12))) return k; return 12; };
     const dn = (from) => { for (let k = 1; k <= 12; k++) if (set.includes(mod(from - k, 12))) return k; return 12; };
     const u1 = T + up(deg), d1 = T - dn(deg);
-    return { u1, d1, u2: u1 + up(u1 - T + deg), d2: d1 - dn(deg - (T - d1)), cb: T - 1 };
+    return { u1, d1, u2: u1 + up(u1 - T + deg), d2: d1 - dn(deg - (T - d1)), ca: T + 1, cb: T - 1 };
   }
-  // The notes a target rule accepts for target T, never below the bass's lowest note.
-  function approaches(rule, tb, T) { const a = around(tb, T); return TARGET[rule].map((k) => a[k]).filter((m) => m !== undefined && m >= LOWEST); }
+  // The look-ahead rules go by note name, not octave: a pitch reader can put a bass note in the wrong octave, and an
+  // approach note refused for that would only be frustrating.
+  const hasPc = (list, m) => list.some((x) => mod(x - m, 12) === 0);
+  const fold = (d) => mod(d + 6, 12) - 6; // an interval brought within the octave: -6 to 5
+  const nearOct = (m, ref) => { const v = ref + fold(m - ref); return v < LOWEST ? v + 12 : v; }; // m's note name, in the octave nearest ref
+  // The notes a target rule accepts for target T (in T's own octave; any octave of them counts).
+  function approaches(rule, tb, T) { const a = around(tb, T); return TARGET[rule].map((k) => a[k]).filter((m) => m !== undefined); }
   // Where note m sits against target T, in words. `it` names the target ("the target", "this note").
   function relation(m, tb, T, rule, it) {
+    m = T + fold(m - T);
     const a = around(tb, T), d = m - T;
-    return (rule === 'tcb' && m === a.cb ? 'a half step below ' : m === a.u1 ? 'a scale step above ' : m === a.d1 ? 'a scale step below ' : m === a.cb ? 'a half step below '
+    return (rule === 'tcb' && m === a.cb ? 'a half step below ' : rule === 'tca' && m === a.ca ? 'a half step above ' : m === a.u1 ? 'a scale step above ' : m === a.d1 ? 'a scale step below ' : m === a.cb ? 'a half step below ' : m === a.ca ? 'a half step above '
       : m === a.u2 ? 'two scale steps above ' : m === a.d2 ? 'two scale steps below ' : d === 0 ? 'the same note as ' : `${Math.abs(d)} semitone${Math.abs(d) === 1 ? '' : 's'} ${d > 0 ? 'above' : 'below'} `) + it;
   }
 
@@ -159,6 +165,11 @@
   // and no further from the note before than the closest target in range?
   function nearest(b, prev, all) {
     if (b.midi === null || prev.midi === null) return { ok: false, why: 'not heard' };
+    // Octaves as heard are not trusted. The note before is brought inside the range (F1 to F3 as it sounds), and this
+    // note is read in the octave closest to it, also inside the range.
+    const inRange = (v) => { while (v > HIGHEST) v -= 12; while (v < LOWEST) v += 12; return v; };
+    prev = { midi: inRange(prev.midi) };
+    b = Object.assign({}, b, { midi: inRange(prev.midi + fold(b.midi - prev.midi)) });
     const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
     const pcs = (all ? [0].concat(b.tones) : [0, third, fifth]).filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
     const inSet = all ? b.chordTone : b.r35, what = all ? 'a chord tone' : 'the root, third or fifth';
@@ -188,12 +199,12 @@
     if (b.midi === null) return null;
     if (isTarget(rule)) {
       if (!tb || tb.midi === null) return null;
-      const c = approaches(rule, b, tb.midi);
+      const c = approaches(rule, b, tb.midi).map((m) => nearOct(m, b.midi));
       return c.length ? c.reduce((p, q) => (Math.abs(q - b.midi) < Math.abs(p - b.midi) ? q : p)) : null;
     }
     if (rule === 'chrom' || rule === 'above' || rule === 'below') {
       if (!next || next.midi === null) return null;
-      const c = (rule === 'above' ? [next.midi + 1] : rule === 'below' ? [next.midi - 1] : [next.midi - 1, next.midi + 1]).filter((m) => m >= LOWEST);
+      const c = (rule === 'above' ? [next.midi + 1] : rule === 'below' ? [next.midi - 1] : [next.midi - 1, next.midi + 1]).map((m) => nearOct(m, b.midi));
       return c.length ? c.reduce((p, q) => (Math.abs(q - b.midi) < Math.abs(p - b.midi) ? q : p)) : null;
     }
     if (!b.known) return null;
@@ -216,14 +227,14 @@
       const n0 = out.length;
       if (rule === 'chrom' || rule === 'above' || rule === 'below') {
         if (!next) return;
-        const heard = b.midi !== null && next.midi !== null, iv = heard ? next.midi - b.midi : null; // negative: this note is above the next
+        const heard = b.midi !== null && next.midi !== null, iv = heard ? fold(next.midi - b.midi) : null; // by note name; negative: this note is above the next
         const ok = heard && (rule === 'chrom' ? Math.abs(iv) === 1 : rule === 'above' ? iv === -1 : iv === 1);
         const where = iv === -1 ? 'a half step above the next note' : iv === 1 ? 'a half step below the next note' : `${Math.abs(iv)} semitones from the next note`;
         out.push({ b, ok, why: !heard ? 'not heard' : ok ? where : Math.abs(iv) === 1 ? `${where}, not ${rule === 'above' ? 'above' : 'below'} it` : `${where}, not a half step` });
       } else if (isTarget(rule)) {
         const tb = b.target >= 0 ? beats[b.target] : null;
-        if (!tb || (!b.known && rule !== 'tcb')) return;
-        const heard = b.midi !== null && tb.midi !== null, ok = heard && approaches(rule, b, tb.midi).includes(b.midi);
+        if (!tb || (!b.known && rule !== 'tcb' && rule !== 'tca')) return;
+        const heard = b.midi !== null && tb.midi !== null, ok = heard && hasPc(approaches(rule, b, tb.midi), b.midi);
         const rel = heard ? relation(b.midi, b, tb.midi, rule, 'the target') : '';
         out.push({ b, ok, why: b.midi === null ? 'not heard' : tb.midi === null ? 'the target was not heard' : ok ? rel : `${rel}, not ${WANT[rule]} it`.replace(', it', ' it') });
       } else if (rule === 'near' || rule === 'nearc') {
@@ -255,7 +266,7 @@
     if (rule === 'triad') return deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
     if (rule === 'near' || rule === 'nearc') {
       const r35 = deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7), chordTone = deg === 0 || b.tones.includes(deg), all = rule === 'nearc';
-      return prevMidi === null || prevMidi === undefined ? (all ? chordTone : r35) && midi <= HIGHEST : nearest(Object.assign({}, b, { midi, r35, chordTone, label: '' }), { midi: prevMidi }, all).ok;
+      return prevMidi === null || prevMidi === undefined ? (all ? chordTone : r35) : nearest(Object.assign({}, b, { midi, r35, chordTone, label: '' }), { midi: prevMidi }, all).ok;
     }
     return degreeSemis(+rule, b.tones).includes(deg);
   }
@@ -280,14 +291,14 @@
     const rule = rules[b.slot], lead = prev ? rules[prev.slot] : null;
     const out = { index: b.index, beat: i, label: b.label, last: i === evs.length - 1, judged: rule !== 'any' || isLead(lead), ok: false, why: '' };
     const name = b.label || 'that';
-    if (isLead(lead) && !leadsTo(lead, prev.midi).includes(midi)) {
-      const d = midi - prev.midi;
+    if (isLead(lead) && !hasPc(leadsTo(lead, prev.midi), midi)) {
+      const d = fold(midi - prev.midi);
       out.why = d === 0 ? 'the same note as the one before, which has to lead here by a half step' : Math.abs(d) === 1 ? `the note before leads here from ${lead === 'above' ? 'above' : 'below'}, not from ${d > 0 ? 'below' : 'above'}` : `${Math.abs(d)} semitones from the note before, which has to lead here by a half step`;
       return out;
     }
     const all = played.concat([midi]);
     const aimed = (j, upto) => { const l = []; for (let k = 0; k < upto; k++) if (beats[k].target === j && isTarget(rules[beats[k].slot])) l.push(k); return l; };
-    const misses = (j, T, upto) => aimed(j, upto).find((k) => (beats[k].known || rules[beats[k].slot] === 'tcb') && !approaches(rules[beats[k].slot], beats[k], T).includes(all[k]));
+    const misses = (j, T, upto) => aimed(j, upto).find((k) => (beats[k].known || /^tc[ab]$/.test(rules[beats[k].slot])) && !hasPc(approaches(rules[beats[k].slot], beats[k], T), all[k]));
     const mine = aimed(i, i); // approach notes already played that aim at this beat
     if (mine.length) {
       out.judged = true;
@@ -308,7 +319,7 @@
       return out;
     }
     if (isLead(rule)) {
-      if (next && !leadsTo(rule, midi).some((t) => t >= LOWEST && fits(next, t, rules[next.slot], midi))) {
+      if (next && !leadsTo(rule, midi).some((t) => [t - 12, t, t + 12].some((u) => u >= LOWEST && fits(next, u, rules[next.slot], midi)))) {
         out.why = `${name} is not a half step ${rule === 'above' ? 'above' : rule === 'below' ? 'below' : 'from'} any note that fits the next beat`;
         return out;
       }
