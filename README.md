@@ -14,11 +14,17 @@ latency calibration, note detection and timing report.
     it has them, the rest from its scale);
   - *(chord tone: 1 3 5 7)*: the root, third, fifth or seventh;
   - *(triad: 1 3 5)*: the root, third or fifth only;
-  - *(chromatic into next note)*: a half step above or below the note you play next, or the *from above* / *from below*
+  - the *target* rules, which are measured from the **target**: the first note you play on the next chord (or in the
+    next bar, when the chord carries on), however many beats away it is. *scale step above target* and *below*,
+    *2 scale steps above target* and *below*, *half step below target*, and *any target approach*.
+    Scale steps come from the scale of the chord the target is on. Drills 8 to 11 use them: over then under, under
+    then over, walk down and walk up into the target. In step mode an approach note is accepted when some note that
+    fits the target beat is approached correctly by every approach note so far, and the target must then be that note;
+  - *half step into next*: a half step above or below the note you play next, or the *from above* / *from below*
     versions. These look ahead;
-  - *(nearest triad from last note)*: the root, third or fifth, whichever is closest to the note you just played.
+  - *nearest triad*: the root, third or fifth, whichever is closest to the note you just played.
     These look back, so they never depend on what comes next (this was called
-    *(nearest neighbor)*), and *(nearest chord tone from last note)*: the same with the seventh allowed too. Neither ever asks for,
+    *(nearest neighbor)*), and *nearest chord tone*: the same with the seventh allowed too. Neither ever asks for,
     or accepts, a note above F3 as it sounds (written F4);
   - *(any)*: not judged.
 - Picking a drill fills in the boxes. Changing a box changes what the next take is judged on straight away. Type a

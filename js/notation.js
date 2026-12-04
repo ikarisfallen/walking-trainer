@@ -294,6 +294,12 @@
       ctx.setFont('Georgia', 15, 'bold');
       ctx.setFillStyle('#000');
       for (const c of chordsIn[m]) ctx.fillText(c.label, sx(c.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34));
+      // Step mode: the note to aim for, written over the chord that is coming up.
+      if (review && review.target && review.target.measure === m) {
+        ctx.setFont('Arial', 12, 'bold');
+        ctx.setFillStyle('#2563eb');
+        ctx.fillText(review.target.text, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - 18);
+      }
       ctx.restore();
 
       bar.forEach((e, i) => {

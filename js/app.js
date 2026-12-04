@@ -93,7 +93,13 @@
     for (let i = 0; i < 4; i++) {
       const lab = document.createElement('label'), sel = document.createElement('select');
       lab.textContent = 'Beat ' + (i + 1); sel.id = 'rule-' + i; sel.setAttribute('aria-label', 'Rule for beat ' + (i + 1));
-      RP.walking.RULES.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); });
+      let group = null;
+      RP.walking.RULES.forEach(([v, t, g]) => {
+        const o = document.createElement('option'); o.value = v; o.textContent = t;
+        if (!g) { sel.append(o); return; }
+        if (!group || group.label !== g) { group = document.createElement('optgroup'); group.label = g; sel.append(group); }
+        group.append(o);
+      });
       sel.onchange = () => { settings.rules[i] = sel.value; changed(false); };
       lab.append(sel); $('rule-row').append(lab);
     }
@@ -325,14 +331,19 @@
       + (settings.stepMode && d.special ? ' Step mode checks one beat at a time, so it cannot be used with this drill.' : '')
       + (rulesChanged(d) ? ' These boxes differ from the saved drill: use Save as new or Update to keep them.' : '')
       + (settings.input === 'keys' ? ' Tapping has no pitch, so use the microphone or MIDI for this.' : '');
-    // Step mode judges each note as it is played, but a chromatic rule depends on the note after it.
-    const ahead = d.special ? [] : settings.rules.map((r, i) => (r === 'chrom' || r === 'above' || r === 'below' ? i + 1 : 0)).filter(Boolean);
+    // Step mode judges each note as it is played, but a chromatic rule depends on the note after it and a target
+    // rule on the first note of the next chord.
+    // When the box that later note falls in names one degree (say 3), the note is known in advance and there is nothing
+    // to warn about. A target is always in box 1. The very next note is in the next box, or, when a bar holds several
+    // chords or three beats, in one of the others listed here.
+    const fixed = (k) => /^[1-7]$/.test(settings.rules[k]), NEXT = [[1, 0], [2, 0, 3], [3], [0]];
+    const ahead = d.special ? [] : settings.rules.map((r, i) => ((RP.walking.isTarget(r) && !fixed(0)) || (RP.walking.isLead(r) && !NEXT[i].every(fixed)) ? i + 1 : 0)).filter(Boolean);
     const warn = settings.stepMode && ahead.length > 0;
     $('step-warn').classList.toggle('hidden', !warn);
     if (warn) {
-      const boxes = ahead.length === 1 ? `Box ${ahead[0]} is` : `Boxes ${ahead.slice(0, -1).join(', ')} and ${ahead[ahead.length - 1]} are`;
-      $('step-warn').textContent = `Warning: ${boxes} chromatic into the next note, and in step mode the next note has not been played yet. `
-        + 'So that note cannot really be judged when you play it: it is only checked for being a half step from some note that would fit the next beat, '
+      const boxes = ahead.length === 1 ? `Box ${ahead[0]} depends` : `Boxes ${ahead.slice(0, -1).join(', ')} and ${ahead[ahead.length - 1]} depend`;
+      $('step-warn').textContent = `Warning: ${boxes} on a note that comes later (the next note, or the target), and in step mode that note has not been played yet. `
+        + 'So an approach note cannot really be judged when you play it: it is only checked for leading to some note that would fit there, '
         + 'and you must then land on that note. To have it judged properly, turn Step mode off and record a take.';
     }
   }
@@ -902,6 +913,9 @@
   // Redraw, put the cursor on the beat that is waiting, and sound its chord when the chord is new.
   function stepShow() {
     if (!run || run.mode !== 'step') return;
+    // When the first beat of a chord has to be one degree of it, name that note over the chord that is coming up.
+    const tg = RP.walking.upcomingTarget(run.pat, run.step.notes.length, settings.rules), te = tg && run.pat.events[tg.index];
+    review.target = tg ? { measure: te.measure, pos: te.pos, text: '🎯' + tg.name } : null;
     draw();
     const st = run.step, e = stepEvents(run.pat)[st.notes.length];
     if (!e) return;
@@ -956,6 +970,7 @@
     setTimeout(() => r.audio.stop(), 1500); // let the last chord ring out
     clearOverlay();
     setButtons();
+    if (review) review.target = null;
     draw();
     setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Press Record for another go.`);
   }

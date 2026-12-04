@@ -164,5 +164,36 @@ check('centre found, no note counted as wide', [s.free.intonation.centre > 30 &&
 const flat = take(linear).map((x, i) => ({ index: x.index, playedMidi: x.playedMidi - 0.2 + (i === 3 ? 0.4 : 0) }));
 check('one note 40 cents off the rest is counted, not judged', W.analyse(pattern(), flat, { drill: 'free' }).free.intonation.wide, 1);
 
+console.log('-- target rules: measured from the first note of the next chord');
+// Dm7 | G7. With B (the third of G7) as the target: C is a scale step above, D two; A a scale step below, G two; Bb the half step below.
+const OU = ['tone', 'any', 'tu1', 'tcb'], UO = ['tone', 'any', 'tcb', 'tu1'], WD = ['any', 'any', 'tu2', 'tu1'], WU = ['any', 'any', 'td2', 'td1'], AP = ['any', 'any', 'tap', 'tap'];
+check('over then under into the third of G7', score(one, 'D3 F3 C4 Bb3  B3 D3 G3 F3', OU), '4/4');
+check('over then under into the root of G7', score(one, 'D3 F3 A3 Gb3  G3 D3 B3 F3', OU), '4/4');
+check('under then over', score(one, 'D3 F3 Bb3 C4  B3 D3 G3 F3', UO), '4/4');
+check('beat 3 a third above the target is refused', score(one, 'D3 F3 D4 Bb3  B3 D3 G3 F3', OU), '3/4');
+check('and the suggestion is the scale step above the target', wants(one, 'D3 F3 D4 Bb3  B3 D3 G3 F3', ['any', 'any', 'tu1', 'tcb']), [midi('C4'), null]);
+check('the same approach notes miss when the target moves', score(one, 'D3 F3 C4 Bb3  G3 D3 G3 F3', ['any', 'any', 'tu1', 'tcb']), '0/2');
+check('walk down by scale steps', score(one, 'D3 F3 D4 C4  B3 D3 G3 F3', WD), '2/2');
+check('walk up by scale steps', score(one, 'D3 F3 G3 A3  B3 D3 G3 F3', WU), '2/2');
+check('walk up needs scale steps, not half steps', score(one, 'D3 F3 A3 Bb3  B3 D3 G3 F3', WU), '0/2');
+check('any approach: two below, then one above', score(one, 'D3 F3 G3 C4  B3 D3 G3 F3', AP), '2/2');
+check('any approach: a fourth below and a third above are refused', score(one, 'D3 F3 Gb3 Eb4  B3 D3 G3 F3', AP), '0/2');
+check('the last bar has no target, so it is not judged', W.analyse(one, take('D3 F3 C4 Bb3  B3 D3 C4 Bb3'), { rules: ['any', 'any', 'tu1', 'tcb'] }).drill.total, 2);
+// Two chords a bar: the target is the first note of the next chord, two beats on.
+check('two chords a bar: each chord aims at the next', score(twoPerBar, 'Bb3 Ab3 A3 Db3  D3 Gb3 G3 Db3  D3 Gb3 G3 F3', ['any', 'tcb', 'any', 'any']), '5/5');
+check('describe names the target', /the target is the first note you play on the next chord/i.test(W.describe(OU)), true);
+check('four new drills', ['overunder', 'underover', 'walkdown', 'walkup'].map((id) => !!W.DRILLS.find((d) => d.id === id)), [true, true, true, true]);
+
+console.log('-- target rules in step mode');
+check('beat 3: C is a scale step above B, a chord tone of G7', step(one, 'D3 F3', 'C4', OU), true);
+check('beat 3: Db is a scale step above nothing in G7', step(one, 'D3 F3', 'Db4', OU), false);
+check('beat 4: Bb is a half step below B, which C also approaches', step(one, 'D3 F3 C4', 'Bb3', OU), true);
+check('beat 4: Gb leads to G, but C was not a scale step above G', step(one, 'D3 F3 C4', 'Gb3', OU), false);
+check('beat 1: B, the note both approached', step(one, 'D3 F3 C4 Bb3', 'B3', OU), true);
+check('beat 1: G is a chord tone but not the note approached', step(one, 'D3 F3 C4 Bb3', 'G3', OU), false);
+check('walk down: D then C then B', [step(one, 'D3 F3', 'D4', WD), step(one, 'D3 F3 D4', 'C4', WD), step(one, 'D3 F3 D4 C4', 'B3', WD)], [true, true, true]);
+check('walk down: after D, B cannot be the next approach note', step(one, 'D3 F3 D4', 'B3', WD), false);
+check('at the end of the exercise there is nothing to aim at', step(one, 'D3 F3 C4 Bb3  B3 D3', 'Eb3', OU), true);
+
 console.log(bad ? `${bad} problem(s)` : 'all walking checks passed');
 process.exit(bad ? 1 : 0);
