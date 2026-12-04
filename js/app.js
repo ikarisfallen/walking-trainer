@@ -941,31 +941,47 @@
   // The chord sounding at an event.
   const chordAt = (pat, e) => (pat.chords || []).filter((x) => x.start <= e.start + 1e-6).pop() || null;
 
-  // Playback in step mode. When the note just accepted is the first of a new bar or chord, play what led to it: the
-  // chord before as one piano stab with the notes entered over it as quarter notes on the Lead voice, then the new
-  // chord with this note. The very last note of the exercise has nothing after it, so its own bar is played then.
-  function stepEcho() {
-    const st = run.step, evs = stepEvents(run.pat), last = st.notes.length - 1;
-    const starts = (k) => k === 0 || evs[k].measure !== evs[k - 1].measure || chordAt(run.pat, evs[k]) !== chordAt(run.pat, evs[k - 1]);
-    const atEnd = last === evs.length - 1, landing = last > 0 && starts(last);
-    if (!landing && !atEnd) return;
-    // The notes to play: the stretch before the landing note, then the landing note; or, at the end, the last stretch.
-    let from = landing ? last - 1 : last;
-    while (!starts(from)) from--;
-    const to = last, beat = 60 / (settings.tempo || 80), now = RP.audio.getCtx().currentTime;
-    const when = Math.max(now + 0.25, st.busyUntil || 0);
-    const stab = (ch, t, dur) => {
-      if (!ch || ch.root === null || ch.root === undefined) return;
-      RP.audio.tone(run.audio.out, 40 + ((ch.root - 4 + 12) % 12), t, dur, 0.09);
-      for (const iv of ch.tones || []) RP.audio.tone(run.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t, dur, 0.05);
-    };
+  // Step mode, once every note has been entered: play the whole line back once at the tempo that is set. Each chord
+  // is a piano stab where it starts, the notes are quarter notes on the Lead voice, and a vertical line moves along
+  // the score with the note that is sounding. It is a run of its own (mode 'echo'), so Stop and Esc end it.
+  function stepPlayback(r) {
+    const st = r.step, evs = stepEvents(r.pat), n = Math.min(evs.length, st.notes.length);
+    const c = RP.audio.getCtx(), beat = 60 / (settings.tempo || 80), t0 = c.currentTime + 0.5;
+    const newChord = (k) => k === 0 || chordAt(r.pat, evs[k]) !== chordAt(r.pat, evs[k - 1]);
     try {
-      for (let k = from; k <= to; k++) {
-        if (k === from || starts(k)) { let n = 1; while (k + n <= to && !starts(k + n)) n++; stab(chordAt(run.pat, evs[k]), when + (k - from) * beat, Math.max(n, k === to ? 2 : 1) * beat); }
-        RP.audio.lead(run.audio.out, st.notes[k], when + (k - from) * beat, (k === to ? 2 : 0.95) * beat, 0.28);
+      for (let k = 0; k < n; k++) {
+        const ch = chordAt(r.pat, evs[k]);
+        if (newChord(k) && ch && ch.root !== null && ch.root !== undefined) {
+          let len = 1; while (k + len < n && !newChord(k + len)) len++;
+          RP.audio.tone(r.audio.out, 40 + ((ch.root - 4 + 12) % 12), t0 + k * beat, len * beat, 0.09);
+          for (const iv of ch.tones || []) RP.audio.tone(r.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t0 + k * beat, len * beat, 0.05);
+        }
+        RP.audio.lead(r.audio.out, st.notes[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.28);
       }
-    } catch (e) { /* no sound is not a reason to stop the exercise */ }
-    st.busyUntil = when + (to - from + 2) * beat;
+    } catch (e) { /* no sound: the line still moves */ }
+    const me = run = { mode: 'echo', audio: r.audio, pat: r.pat, input: r.input };
+    setButtons();
+    const cur = $('cursor'), paper = $('paper');
+    const frame = () => {
+      if (run !== me) { cur.classList.remove('line'); return; } // stopped, or something else was started
+      const pos = (c.currentTime - (c.outputLatency || 0) - t0) / beat;
+      if (pos >= n + 1.2) { run = null; me.audio.stop(); cur.classList.remove('line'); clearOverlay(); setButtons(); return; }
+      const k = Math.min(n - 1, Math.floor(pos));
+      if (k >= 0) {
+        const g = geom[evs[k].index], g2 = k + 1 < n ? geom[evs[k + 1].index] : null;
+        if (g) {
+          follow(g);
+          const x = g.x + g.w / 2, x2 = g2 && g2.top === g.top ? g2.x + g2.w / 2 : x + (pos < n ? 28 : 0); // glide to the next note on the same line
+          cur.classList.add('line');
+          cur.style.left = (paper.offsetLeft + x + (x2 - x) * Math.min(1, pos - k) - 1) + 'px';
+          cur.style.top = (paper.offsetTop + 10 + g.top - 14) + 'px';
+          cur.style.height = (g.bottom - g.top + 28) + 'px';
+          cur.classList.remove('hidden');
+        }
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
 
   // A note has been played (sounding pitch, as a MIDI number).
@@ -984,7 +1000,6 @@
       return;
     }
     st.notes.push(midi);
-    stepEcho();
     if (res.last) { stepDone(); return; }
     setStatus(`${where}: ${name} · ${res.why}.`);
     stepShow();
@@ -1007,12 +1022,11 @@
     const r = run, st = r.step;
     run = null;
     RP.audio.onMicBlock(null);
-    setTimeout(() => r.audio.stop(), Math.max(1500, ((st.busyUntil || 0) - RP.audio.getCtx().currentTime) * 1000 + 1200)); // let the last chord's playback finish
     clearOverlay();
-    setButtons();
     if (review) review.target = null;
     draw();
-    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Press Start for another go.`);
+    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Playing it back; press Start for another go.`);
+    stepPlayback(r);
   }
 
   /* ---------------- transport ---------------- */
