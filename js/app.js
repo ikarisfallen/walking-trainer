@@ -829,7 +829,7 @@
   function tap(perfMs, midi, key) {
     const step = run && run.mode === 'step' && run.input === 'keys';
     if (!step && !capturing('keys')) return;
-    try { if (run.audio && run.audio.out) RP.audio.lead(run.audio.out, midi + 12, RP.audio.getCtx().currentTime + 0.01, 0.5, 0.22); } catch (e) { /* no sound is not a reason to lose the note */ }
+    try { if (run.audio && run.audio.out) RP.audio.lead(run.audio.out, midi + 12, RP.audio.getCtx().currentTime + 0.01, 0.5, 0.15); } catch (e) { /* no sound is not a reason to lose the note */ }
     if (step) { stepNote(midi); return; }
     run.played.push({ t: RP.audio.perfToCtx(perfMs), end: null, key, midi });
   }
@@ -953,10 +953,10 @@
         const ch = chordAt(r.pat, evs[k]);
         if (newChord(k) && ch && ch.root !== null && ch.root !== undefined) {
           let len = 1; while (k + len < n && !newChord(k + len)) len++;
-          RP.audio.tone(r.audio.out, 40 + ((ch.root - 4 + 12) % 12), t0 + k * beat, len * beat, 0.09);
-          for (const iv of ch.tones || []) RP.audio.tone(r.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t0 + k * beat, len * beat, 0.05);
+          RP.audio.tone(r.audio.out, 40 + ((ch.root - 4 + 12) % 12), t0 + k * beat, len * beat, 0.16);
+          for (const iv of ch.tones || []) RP.audio.tone(r.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t0 + k * beat, len * beat, 0.1);
         }
-        RP.audio.lead(r.audio.out, st.notes[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.28);
+        RP.audio.lead(r.audio.out, st.notes[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.15);
       }
     } catch (e) { /* no sound: the line still moves */ }
     const me = run = { mode: 'echo', audio: r.audio, pat: r.pat, input: r.input };
