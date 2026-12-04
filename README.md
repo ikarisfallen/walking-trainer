@@ -36,8 +36,9 @@ latency calibration, note detection and timing report.
   4 nearest target on beat 1; 5 no 1-3-5-7 bars and no repeats (judged a bar at a time, so the boxes do not apply);
   6 chord tones on 1 and 3 with a half step into the next bar; 7 the same with the third on beat 1.
 - In 3/4 the three beats use boxes 1, 2 and 4: the last beat of the bar always takes the fourth box.
-- The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 2; with a chord
-  on every beat each uses box 1. In general the count starts again wherever a new chord begins.
+- The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 4: box 1 on
+  its first beat and box 4, the one that leads into what comes next, on its last. A chord lasting three beats uses
+  boxes 1, 2 and 4, and with a chord on every beat each uses box 1. The small (i) beside Beat 4 says the same.
 - **Step mode** (the checkbox under the rule boxes) takes the tempo away. Press Start and play one note at a time:
   a note that fits the rule for its beat turns green and the cursor moves on; a note that does not is shown in red
   with the reason, and the cursor waits. There is no metronome and no count-in, and each chord sounds once when

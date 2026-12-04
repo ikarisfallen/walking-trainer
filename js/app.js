@@ -95,7 +95,8 @@
     // One dropdown per beat. Picking a drill fills them in; changing one changes what the next take is judged on.
     for (let i = 0; i < 4; i++) {
       const lab = document.createElement('label'), sel = document.createElement('select');
-      lab.textContent = 'Beat ' + (i + 1); sel.id = 'rule-' + i; sel.setAttribute('aria-label', 'Rule for beat ' + (i + 1));
+      lab.textContent = 'Beat ' + (i + 1); sel.id = 'rule-' + i;
+      if (i === 3) { const info = document.createElement('span'); info.className = 'rule-info'; info.textContent = 'ⓘ'; info.tabIndex = 0; info.title = 'When a chord lasts only two beats, its second beat uses this rule (Beat 4), not the Beat 2 rule: it is the beat that leads into the next chord. A chord lasting three beats uses Beat 1, Beat 2 and Beat 4.'; info.setAttribute('aria-label', info.title); lab.append(info); } sel.setAttribute('aria-label', 'Rule for beat ' + (i + 1));
       let group = null;
       RP.walking.RULES.forEach(([v, t, g]) => {
         const o = document.createElement('option'); o.value = v; o.textContent = t;
@@ -331,7 +332,7 @@
     // When the box that later note falls in names one degree (say 3), the note is known in advance and there is nothing
     // to warn about. A target is always in box 1. The very next note is in the next box, or, when a bar holds several
     // chords or three beats, in one of the others listed here.
-    const fixed = (k) => /^[1-7]$/.test(settings.rules[k]), NEXT = [[1, 0], [2, 0, 3], [3], [0]];
+    const fixed = (k) => /^[1-7]$/.test(settings.rules[k]), NEXT = [[1, 3, 0], [2, 3], [3], [0]];
     const ahead = d.special ? [] : settings.rules.map((r, i) => ((RP.walking.isTarget(r) && !fixed(0)) || (RP.walking.isLead(r) && !NEXT[i].every(fixed)) ? i + 1 : 0)).filter(Boolean);
     const warn = settings.stepMode && ahead.length > 0;
     $('step-warn').classList.toggle('hidden', !warn);

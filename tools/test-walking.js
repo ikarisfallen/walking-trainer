@@ -72,15 +72,15 @@ function barsPattern(bars) {
 }
 const score = (pat, line, rules) => { const r = W.analyse(pat, take(line), { rules }); return r.drill ? `${r.drill.ok}/${r.drill.total}` : 'free'; };
 const twoPerBar = barsPattern([[[0, BB], [2, A7]], [[0, DM], [2, G7]], [[0, DM], [2, G7]]]);
-// David's example: "3 then 1" on each chord. Bar 1 has the root first (wrong on both beats of B♭7), the rest is right.
-check('two chords: boxes 1 and 2 for each chord', score(twoPerBar, 'Bb2 D3 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3', ['3', '1', '5', '7']), '10/12');
-check('two chords: boxes 3 and 4 are not used', score(twoPerBar, 'D3 Bb2 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3', ['3', '1', 'any', 'any']), '12/12');
-check('two chords: which box each beat used', W.analyse(twoPerBar, take('D3 Bb2 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3'), { rules: ['3', '1', '5', '7'] }).beats.slice(0, 4).map((b) => b.slot), [0, 1, 0, 1]);
+// David's example: "3 then 1" on each chord (boxes 1 and 4). Bar 1 has the root first (wrong on both beats of B♭7), the rest is right.
+check('two chords: boxes 1 and 4 for each chord', score(twoPerBar, 'Bb2 D3 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3', ['3', '5', '7', '1']), '10/12');
+check('two chords: boxes 2 and 3 are not used', score(twoPerBar, 'D3 Bb2 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3', ['3', 'any', 'any', '1']), '12/12');
+check('two chords: which box each beat used', W.analyse(twoPerBar, take('D3 Bb2 Db3 A2  F3 D3 B2 G2  F2 D3 B3 G3'), { rules: ['3', '1', '5', '7'] }).beats.slice(0, 4).map((b) => b.slot), [0, 3, 0, 3]);
 const fourPerBar = barsPattern([[[0, DM], [1, G7], [2, CM], [3, A7]], [[0, DM]]]);
 check('a chord on every beat: box 1 for all four', score(fourPerBar, 'F3 B2 E3 Db3  D3 F3 A3 C4', ['3', '1', '5', '7']), '6/8'); // all four thirds in bar 1; bar 2 is one chord, where D F A C misses boxes 1 and 2 (3rd, root) and meets 3 and 4
 check('a chord on every beat: slots', W.analyse(fourPerBar, take('F3 B2 E3 Db3  D3 F3 A3 C4'), { rules: ['3', '1', '5', '7'] }).beats.map((b) => b.slot), [0, 0, 0, 0, 0, 1, 2, 3]);
 const mixed = barsPattern([[[0, DM], [3, G7]], [[0, CM]]]);
-check('a chord for three beats then one: 1 2 3 then 1', W.analyse(mixed, take('D3 E3 F3 G3  C3 D3 E3 G3'), { rules: ['1', 'any', 'any', 'any'] }).beats.map((b) => b.slot), [0, 1, 2, 0, 0, 1, 2, 3]);
+check('a chord for three beats then one: 1 2 4 then 1', W.analyse(mixed, take('D3 E3 F3 G3  C3 D3 E3 G3'), { rules: ['1', 'any', 'any', 'any'] }).beats.map((b) => b.slot), [0, 1, 3, 0, 0, 1, 2, 3]);
 check('the same chord written twice in a bar is one chord', W.analyse(barsPattern([[[0, DM], [2, DM]]]), take('D3 E3 F3 G3'), { rules: ['1', 'any', 'any', 'any'] }).beats.map((b) => b.slot), [0, 1, 2, 3]);
 
 console.log('-- what each degree means on a chord');
@@ -92,7 +92,7 @@ check('7 of a sixth chord (none written): either', W.degreeSemis(7, [4, 7, 9]), 
 check('6 of a minor seventh (Dorian)', W.degreeSemis(6, [3, 7, 10]), [9]);
 check('2 of a half-diminished chord: either', W.degreeSemis(2, [3, 6, 10]), [1, 2]);
 check('4 of a major chord', W.degreeSemis(4, [4, 7, 11]), [5]);
-check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone (1, 3, 5 or 7). Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.');
+check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone (1, 3, 5 or 7). Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 4. A chord on every beat: each uses Beat 1.');
 
 console.log('-- the free report');
 console.log('-- the note that would have fitted');
@@ -182,7 +182,7 @@ check('any approach: two below, then one above', score(one, 'D3 F3 G3 C4  B3 D3 
 check('any approach: a fourth below and a third above are refused', score(one, 'D3 F3 Gb3 Eb4  B3 D3 G3 F3', AP), '0/2');
 check('the last bar has no target, so it is not judged', W.analyse(one, take('D3 F3 C4 Bb3  B3 D3 C4 Bb3'), { rules: ['any', 'any', 'tu1', 'tcb'] }).drill.total, 2);
 // Two chords a bar: the target is the first note of the next chord, two beats on.
-check('two chords a bar: each chord aims at the next', score(twoPerBar, 'Bb3 Ab3 A3 Db3  D3 Gb3 G3 Db3  D3 Gb3 G3 F3', ['any', 'tcb', 'any', 'any']), '5/5');
+check('two chords a bar: each chord aims at the next', score(twoPerBar, 'Bb3 Ab3 A3 Db3  D3 Gb3 G3 Db3  D3 Gb3 G3 F3', ['any', 'any', 'any', 'tcb']), '5/5');
 check('describe names the target', /the target is the first note you play on the next chord/i.test(W.describe(OU)), true);
 check('four new drills', ['overunder', 'underover', 'walkdown', 'walkup'].map((id) => !!W.DRILLS.find((d) => d.id === id)), [true, true, true, true]);
 

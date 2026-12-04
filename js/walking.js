@@ -56,7 +56,7 @@
     const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before (any octave; measured inside F1 to F3)' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before (any octave; measured inside F1 to F3)'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : isTarget(x) ? `${WANT[x]} the target` : `the ${ORD[x]} of the chord`;
-    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from the scale of the chord you are on when you play the approach note. Any octave counts.' : '') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
+    return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from the scale of the chord you are on when you play the approach note. Any octave counts.' : '') + ' Two chords in a bar: each chord uses Beat 1 then Beat 4. A chord on every beat: each uses Beat 1.';
   }
 
   // Name of an interval above the root, in the chord's own terms.
@@ -115,14 +115,21 @@
     });
     beats.centre = Math.round(centre * 100);
     // Which of the four rules each beat uses. With one chord in the bar, the beats take the boxes in order. With
-    // several chords, the count starts again at each new chord: two chords use boxes 1 and 2 twice, and a chord on
-    // every beat uses box 1 four times.
+    // several chords, each chord starts on box 1 and its last beat takes box 4, the box that leads into what comes
+    // next: a chord lasting two beats uses boxes 1 and 4, one lasting three uses 1, 2 and 4, and a chord on every
+    // beat uses box 1 each time.
     const num = pattern.meter.num; let k = 0, measure = -1; const split = new Set();
     beats.forEach((b) => { if (b.change && b.pos > 0) split.add(b.measure); });
     beats.forEach((b) => {
       if (b.measure !== measure || b.change) k = 0; else k++;
       measure = b.measure;
-      b.slot = split.has(b.measure) ? Math.min(k, 3) : slotOf(b.pos, num);
+      b.slot = split.has(b.measure) ? k : slotOf(b.pos, num);
+      b.inChord = k;
+    });
+    beats.forEach((b, i) => {
+      if (!split.has(b.measure) || b.inChord === 0) return;
+      const nx = beats[i + 1], lastOfChord = !nx || nx.measure !== b.measure || nx.change;
+      b.slot = lastOfChord ? 3 : Math.min(b.inChord, 2);
     });
     // The target of each beat: the next beat that starts a chord or a bar. -1 when the exercise ends first.
     let t = -1;

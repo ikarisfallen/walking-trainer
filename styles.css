@@ -336,6 +336,8 @@ main { min-width: 0; }
   main > .side .rule-row select, main > .side .drill-save input { min-width: 0; }
 }
 
+/* The small (i) beside Beat 4: its tooltip says when that box is used. */
+.rule-info { margin-left: 5px; font-size: .85em; color: var(--accent); cursor: help; }
 /* Step mode toggle under the drill's rules. */
 .step-toggle { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .9rem; max-width: 100%; }
 
