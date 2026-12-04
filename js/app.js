@@ -96,7 +96,7 @@
     for (let i = 0; i < 4; i++) {
       const lab = document.createElement('label'), sel = document.createElement('select');
       lab.textContent = 'Beat ' + (i + 1); sel.id = 'rule-' + i;
-      if (i === 3) { const info = document.createElement('span'); info.className = 'rule-info'; info.textContent = 'ⓘ'; info.tabIndex = 0; info.title = 'When a chord lasts only two beats, its second beat uses this rule (Beat 4), not the Beat 2 rule: it is the beat that leads into the next chord. A chord lasting three beats uses Beat 1, Beat 2 and Beat 4.'; info.setAttribute('aria-label', info.title); lab.append(info); } sel.setAttribute('aria-label', 'Rule for beat ' + (i + 1));
+      if (i === 3) { const info = document.createElement('span'); info.className = 'rule-info'; info.textContent = 'ⓘ'; info.tabIndex = 0; info.title = 'When a chord lasts only two beats, its second beat uses this rule (Beat 4), not the Beat 2 rule: it is the beat that leads into the next chord. A chord lasting three beats uses Beat 1, Beat 2 and Beat 4.'; info.setAttribute('aria-label', info.title); const head = document.createElement('span'); head.append(lab.firstChild, info); lab.append(head); } sel.setAttribute('aria-label', 'Rule for beat ' + (i + 1));
       let group = null;
       RP.walking.RULES.forEach(([v, t, g]) => {
         const o = document.createElement('option'); o.value = v; o.textContent = t;
@@ -830,7 +830,7 @@
   function tap(perfMs, midi, key) {
     const step = run && run.mode === 'step' && run.input === 'keys';
     if (!step && !capturing('keys')) return;
-    try { if (run.audio && run.audio.out) RP.audio.lead(run.audio.out, midi + 12, RP.audio.getCtx().currentTime + 0.01, 0.5, 0.15); } catch (e) { /* no sound is not a reason to lose the note */ }
+    try { if (run.audio && run.audio.out) RP.audio.lead(run.audio.out, midi + 12, RP.audio.getCtx().currentTime + 0.01, 0.5, 0.09); } catch (e) { /* no sound is not a reason to lose the note */ }
     if (step) { stepNote(midi); return; }
     run.played.push({ t: RP.audio.perfToCtx(perfMs), end: null, key, midi });
   }
@@ -954,10 +954,10 @@
         const ch = chordAt(r.pat, evs[k]);
         if (newChord(k) && ch && ch.root !== null && ch.root !== undefined) {
           let len = 1; while (k + len < n && !newChord(k + len)) len++;
-          RP.audio.tone(r.audio.out, 40 + ((ch.root - 4 + 12) % 12), t0 + k * beat, len * beat, 0.16);
-          for (const iv of ch.tones || []) RP.audio.tone(r.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t0 + k * beat, len * beat, 0.1);
+          RP.audio.tone(r.audio.out, 40 + ((ch.root - 4 + 12) % 12), t0 + k * beat, len * beat, 0.2);
+          for (const iv of ch.tones || []) RP.audio.tone(r.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t0 + k * beat, len * beat, 0.125);
         }
-        RP.audio.lead(r.audio.out, st.notes[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.15);
+        RP.audio.lead(r.audio.out, st.notes[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.09);
       }
     } catch (e) { /* no sound: the line still moves */ }
     const me = run = { mode: 'echo', audio: r.audio, pat: r.pat, input: r.input };
