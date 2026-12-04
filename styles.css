@@ -333,3 +333,5 @@ main { min-width: 0; }
 
 /* Step mode toggle under the drill's rules. */
 .step-toggle { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .9rem; max-width: 100%; }
+
+.step-warn { margin: 6px 0 0; padding: 6px 10px; border-left: 4px solid #d97706; background: #fef3c7; color: #78350f; border-radius: 4px; font-size: .9rem; }

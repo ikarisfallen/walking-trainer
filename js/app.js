@@ -325,6 +325,16 @@
       + (settings.stepMode && d.special ? ' Step mode checks one beat at a time, so it cannot be used with this drill.' : '')
       + (rulesChanged(d) ? ' These boxes differ from the saved drill: use Save as new or Update to keep them.' : '')
       + (settings.input === 'keys' ? ' Tapping has no pitch, so use the microphone or MIDI for this.' : '');
+    // Step mode judges each note as it is played, but a chromatic rule depends on the note after it.
+    const ahead = d.special ? [] : settings.rules.map((r, i) => (r === 'chrom' || r === 'above' || r === 'below' ? i + 1 : 0)).filter(Boolean);
+    const warn = settings.stepMode && ahead.length > 0;
+    $('step-warn').classList.toggle('hidden', !warn);
+    if (warn) {
+      const boxes = ahead.length === 1 ? `Box ${ahead[0]} is` : `Boxes ${ahead.slice(0, -1).join(', ')} and ${ahead[ahead.length - 1]} are`;
+      $('step-warn').textContent = `Warning: ${boxes} chromatic into the next note, and in step mode the next note has not been played yet. `
+        + 'So that note cannot really be judged when you play it: it is only checked for being a half step from some note that would fit the next beat, '
+        + 'and you must then land on that note. To have it judged properly, turn Step mode off and record a take.';
+    }
   }
 
   function syncUI() {

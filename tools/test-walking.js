@@ -106,6 +106,15 @@ check('nearest target: after C4, a leap to G3 wants B3', wants(one, 'D3 F3 A3 C4
 check('nothing is offered below the lowest string', wants(one, 'Gb2 F3 A3 C4  B3 A3 G3 F3', ['1', 'any', 'any', 'any'])[0], midi('D3'));
 check('a beat that was not heard gets no suggestion', wants(one, '- F3 A3 C4  B3 A3 G3 F3', ['3', 'any', 'any', 'any'])[0], null);
 
+console.log('-- nearest triad and nearest chord tone, never above F3 as it sounds (written F4)');
+const NT = ['near', 'any', 'any', 'any'], NC = ['nearc', 'any', 'any', 'any'];
+check('nearest triad: after A, the seventh of G7 is refused', score(one, 'D3 F3 A3 A3  F3 A3 G3 F3', NT), '0/1');
+check('nearest chord tone: after E, F is the seventh of G7, a half step away', score(one, 'D3 F3 A3 E3  F3 A3 G3 F3', NC), '1/1');
+check('nearest chord tone: a leap to the root is refused when the third was beside it', score(one, 'D3 F3 A3 C4  G3 A3 G3 F3', NC), '0/1');
+check('nearest chord tone: after C4 the suggestion is B, a half step down', wants(one, 'D3 F3 A3 C4  G3 A3 G3 F3', NC), [midi('B3')]);
+check('top of the range: F4 written (F3 sounding) is accepted', score(one, 'D3 F3 A3 E4  F4 A3 G3 F3', NC), '1/1');
+check('above the range: G4 after F4 is refused though it is the root and close', score(one, 'D3 F3 A3 F4  G4 A3 G3 F3', NT), '0/1');
+check('above the range: the suggestion is the D below, not the G above', wants(one, 'D3 F3 A3 F4  G4 A3 G3 F3', NT), [midi('D4')]);
 console.log('-- chord tone (1 3 5 7) against triad (1 3 5)');
 check('the seventh counts as a chord tone', score(one, 'C4 F3 A3 C4  F3 A3 G3 F3', ['tone', 'any', 'any', 'any']), '2/2');
 check('the seventh is not in the triad', score(one, 'C4 F3 A3 C4  F3 A3 G3 F3', ['triad', 'any', 'any', 'any']), '0/2');
@@ -114,6 +123,8 @@ check('triad: C over Dm7 wants the D beside it', wants(one, 'C4 F3 A3 C4  B3 A3 
 console.log('-- step mode: one note at a time');
 const step = (pat, before, note, rules) => { const r = W.stepCheck(pat, before.split(" ").filter(Boolean).map(midi), midi(note), rules); return r && r.ok; };
 const D6 = ['tone', 'any', 'tone', 'chrom'];
+check('step mode: after F4 the nearest triad note above the range is refused', step(one, 'D3 F3 A3 F4', 'G4', NT), false);
+check('step mode: and the D below it is accepted', step(one, 'D3 F3 A3 F4', 'D4', NT), true);
 check('step mode: the seventh is refused where a triad note is asked for', step(one, '', 'C4', ['triad', 'any', 'any', 'any']), false);
 check('step mode: the fifth is accepted', step(one, '', 'A3', ['triad', 'any', 'any', 'any']), true);
 check('beat 1 must be a chord tone: E over Dm7 is refused', step(one, '', 'E3', D6), false);

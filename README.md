@@ -14,8 +14,12 @@ latency calibration, note detection and timing report.
     it has them, the rest from its scale);
   - *(chord tone: 1 3 5 7)*: the root, third, fifth or seventh;
   - *(triad: 1 3 5)*: the root, third or fifth only;
-  - *(chromatic)*: a half step above or below the next note, or *(chromatic from above)* / *(chromatic from below)*;
-  - *(nearest neighbor)*: the root, third or fifth, whichever is closest to the note before;
+  - *(chromatic into next note)*: a half step above or below the note you play next, or the *from above* / *from below*
+    versions. These look ahead;
+  - *(nearest triad from last note)*: the root, third or fifth, whichever is closest to the note you just played.
+    These look back, so they never depend on what comes next (this was called
+    *(nearest neighbor)*), and *(nearest chord tone from last note)*: the same with the seventh allowed too. Neither ever asks for,
+    or accepts, a note above F3 as it sounds (written F4);
   - *(any)*: not judged.
 - Picking a drill fills in the boxes. Changing a box changes what the next take is judged on straight away. Type a
   name and press **Save as new** to keep the boxes as a drill of your own, or **Update** to save the boxes and the

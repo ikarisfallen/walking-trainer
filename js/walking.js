@@ -11,11 +11,13 @@
   const mod = (n, m) => ((n % m) + m) % m;
   const WIDE_CENTS = 25; // within this of the take's own centre, a fretless note is simply in tune
 
-  // A drill is four rules, one for each beat of the bar. The choices, in the order the dropdowns show them:
+  // A drill is four rules, one for each beat of the bar. The choices, in the order the dropdowns show them.
+  // The names say which neighbour a rule looks at: "nearest" rules look back at the note before, "chromatic" rules
+  // look ahead to the note after. Every combination of rules can be satisfied (checked by trying them all).
   const RULES = [
     ['1', '1'], ['3', '3'], ['5', '5'], ['7', '7'], ['2', '2'], ['4', '4'], ['6', '6'],
-    ['tone', '(chord tone: 1 3 5 7)'], ['triad', '(triad: 1 3 5)'], ['chrom', '(chromatic)'], ['above', '(chromatic from above)'], ['below', '(chromatic from below)'],
-    ['near', '(nearest neighbor)'], ['any', '(any)'],
+    ['tone', '(chord tone: 1 3 5 7)'], ['triad', '(triad: 1 3 5)'], ['chrom', '(chromatic into next note)'], ['above', '(chromatic into next, from above)'], ['below', '(chromatic into next, from below)'],
+    ['near', '(nearest triad from last note)'], ['nearc', '(nearest chord tone from last note)'], ['any', '(any)'],
   ];
   const ANY = ['any', 'any', 'any', 'any'];
   // Built-in drills. `special` drills are judged a whole bar at a time, so the four rules do not describe them.
@@ -36,7 +38,7 @@
   function describe(rules) {
     const r = cleanRules(rules);
     if (r.every((x) => x === 'any')) return 'Walk however you like. The report describes the line; nothing is marked right or wrong.';
-    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before'
+    const say = (x, last) => x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'near' ? 'the root, third or fifth nearest to the note before, no higher than F3' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before, no higher than F3'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : `the ${ORD[x]} of the chord`;
     return r.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ') + ' Two chords in a bar: each chord uses Beat 1 then Beat 2. A chord on every beat: each uses Beat 1.';
@@ -113,14 +115,19 @@
   const arrival = (iv) => iv === -1 ? 'half step from above' : iv === 1 ? 'half step from below' : iv === -2 ? 'whole step from above' : iv === 2 ? 'whole step from below'
     : iv === 5 || iv === -7 ? 'from the fifth' : iv === 0 ? 'the same note' : `a leap of ${Math.abs(iv)} semitones`;
 
-  // Is b the root, third or fifth of its chord, and no further from the note before than the closest of those?
-  function nearest(b, prev) {
+  // The "nearest" rules never ask for a note above this: F3 as it sounds, written F4 on the staff.
+  const HIGHEST = 65;
+  // Is b a target of its chord (the root, third or fifth; with `all`, the seventh as well), no higher than HIGHEST,
+  // and no further from the note before than the closest target in range?
+  function nearest(b, prev, all) {
     if (b.midi === null || prev.midi === null) return { ok: false, why: 'not heard' };
     const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
-    const pcs = [0, third, fifth].filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
-    let dmin = 99; for (let m = prev.midi - 11; m <= prev.midi + 11; m++) if (pcs.includes(mod(m, 12)) && m !== prev.midi) dmin = Math.min(dmin, Math.abs(m - prev.midi));
-    const moved = Math.abs(b.midi - prev.midi), ok = b.r35 && moved <= Math.max(2, dmin);
-    return { ok, why: !b.r35 ? `${b.label} is not the root, third or fifth` : ok ? `${b.label}, ${moved} semitone${moved === 1 ? '' : 's'} away` : `${b.label} by a leap of ${moved} semitones; a target was ${dmin} away` };
+    const pcs = (all ? [0].concat(b.tones) : [0, third, fifth]).filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
+    const inSet = all ? b.chordTone : b.r35, what = all ? 'a chord tone' : 'the root, third or fifth';
+    let dmin = 99; for (let m = Math.max(LOWEST, prev.midi - 11); m <= Math.min(HIGHEST, prev.midi + 11); m++) if (pcs.includes(mod(m, 12)) && m !== prev.midi) dmin = Math.min(dmin, Math.abs(m - prev.midi));
+    const moved = Math.abs(b.midi - prev.midi), ok = inSet && b.midi <= HIGHEST && moved <= Math.max(2, dmin);
+    return { ok, why: !inSet ? `${b.label} is not ${what}` : b.midi > HIGHEST ? `${b.label} is above F3, the top of the range for this rule`
+      : ok ? `${b.label}, ${moved} semitone${moved === 1 ? '' : 's'} away` : `${b.label} by a leap of ${moved} semitones; a target was ${dmin} away` };
   }
 
   // Which of the four rules a beat uses. In 3/4 the last beat takes the fourth rule (the one that leads into the next
@@ -130,9 +137,9 @@
   // The note with one of these pitch classes that is closest to `ref` (written pitch), never below the bass's lowest
   // note. `not` is a pitch to leave out. Of two equally close, the lower.
   const LOWEST = 41; // written F2, the open low string of a bass tuned in fifths from F
-  function closest(pcs, ref, not) {
+  function closest(pcs, ref, not, top) {
     let best = null;
-    for (let m = Math.max(LOWEST, ref - 12); m <= ref + 12; m++) {
+    for (let m = Math.max(LOWEST, ref - 12); m <= Math.min(ref + 12, top === undefined ? 999 : top); m++) {
       if (!pcs.includes(mod(m, 12)) || m === not) continue;
       if (best === null || Math.abs(m - ref) < Math.abs(best - ref)) best = m;
     }
@@ -149,7 +156,7 @@
     if (!b.known) return null;
     const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
     const pcs = (list) => list.filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
-    if (rule === 'near') return prev && prev.midi !== null ? closest(pcs([0, third, fifth]), prev.midi, prev.midi) : null;
+    if (rule === 'near' || rule === 'nearc') return prev && prev.midi !== null ? closest(pcs(rule === 'nearc' ? [0].concat(b.tones) : [0, third, fifth]), prev.midi, prev.midi, HIGHEST) : null;
     if (rule === 'tone') return closest(pcs([0].concat(b.tones)), b.midi);
     if (rule === 'triad') return closest(pcs([0, third, fifth]), b.midi);
     return closest(pcs(degreeSemis(+rule, b.tones)), b.midi);
@@ -170,9 +177,9 @@
         const ok = heard && (rule === 'chrom' ? Math.abs(iv) === 1 : rule === 'above' ? iv === -1 : iv === 1);
         const where = iv === -1 ? 'a half step above the next note' : iv === 1 ? 'a half step below the next note' : `${Math.abs(iv)} semitones from the next note`;
         out.push({ b, ok, why: !heard ? 'not heard' : ok ? where : Math.abs(iv) === 1 ? `${where}, not ${rule === 'above' ? 'above' : 'below'} it` : `${where}, not a half step` });
-      } else if (rule === 'near') {
+      } else if (rule === 'near' || rule === 'nearc') {
         if (!prev || !b.known) return;
-        out.push(Object.assign({ b }, nearest(b, prev)));
+        out.push(Object.assign({ b }, nearest(b, prev, rule === 'nearc')));
       } else if (rule === 'triad') {
         if (!b.known) return;
         out.push({ b, ok: b.r35, why: b.midi === null ? 'not heard' : b.r35 ? `${b.label}, in the triad` : `${b.label} is not the root, third or fifth` });
@@ -197,9 +204,9 @@
     const deg = mod(midi - b.root, 12), third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
     if (rule === 'tone') return deg === 0 || b.tones.includes(deg);
     if (rule === 'triad') return deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
-    if (rule === 'near') {
-      const r35 = deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
-      return prevMidi === null || prevMidi === undefined ? r35 : nearest(Object.assign({}, b, { midi, r35, label: '' }), { midi: prevMidi }).ok;
+    if (rule === 'near' || rule === 'nearc') {
+      const r35 = deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7), chordTone = deg === 0 || b.tones.includes(deg), all = rule === 'nearc';
+      return prevMidi === null || prevMidi === undefined ? (all ? chordTone : r35) && midi <= HIGHEST : nearest(Object.assign({}, b, { midi, r35, chordTone, label: '' }), { midi: prevMidi }, all).ok;
     }
     return degreeSemis(+rule, b.tones).includes(deg);
   }
@@ -234,12 +241,12 @@
       out.ok = true; out.why = next ? 'now land a half step away' : 'the last note';
       return out;
     }
-    if (rule === 'near' && prev) { const n = nearest(b, prev); out.ok = n.ok; out.why = n.why; return out; }
+    if ((rule === 'near' || rule === 'nearc') && prev) { const n = nearest(b, prev, rule === 'nearc'); out.ok = n.ok; out.why = n.why; return out; }
     out.ok = fits(b, midi, rule, null);
     out.why = rule === 'any' || !b.known ? (isLead(lead) ? 'a half step from the note before' : 'any note goes here')
       : rule === 'tone' ? (out.ok ? `${name}, a chord tone` : `${name} is not a chord tone`)
         : rule === 'triad' ? (out.ok ? `${name}, in the triad` : `${name} is not the root, third or fifth`)
-        : rule === 'near' ? (out.ok ? `${name}, a target` : `${name} is not the root, third or fifth`)
+        : rule === 'near' || rule === 'nearc' ? (out.ok ? `${name}, a target` : midi > HIGHEST ? `${name} is above F3, the top of the range for this rule` : `${name} is not ${rule === 'nearc' ? 'a chord tone' : 'the root, third or fifth'}`)
           : out.ok ? `${name}, the ${ORD[rule]}` : `${name} is not the ${ORD[rule]}`;
     return out;
   }
