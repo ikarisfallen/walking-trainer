@@ -435,7 +435,7 @@
     if (!(settings.leadVol >= 0)) settings.leadVol = 100;
     $('lead-vol').value = settings.leadVol; $('lead-vol-out').textContent = settings.leadVol + '%';
     RP.audio.setBackingVolume(settings.backingVol / 100);
-    document.querySelector('.tempo-box label').textContent = !songMode && settings.meter === '6/8' ? '♩. =' : '♩ =';
+    document.querySelector('label[for=tempo]').textContent = !songMode && settings.meter === '6/8' ? '♩. =' : '♩ =';
     $('inputs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.input));
     $('metronome').checked = settings.metronome;
     $('hear-pattern').checked = settings.hearPattern;
@@ -490,21 +490,9 @@
     takes = [];
     lastTake = null; lastStep = null; setButtons();
     $('take-bar').classList.add('hidden');
-    setStatus('Press Listen (L) to hear the changes, or Start (R) and walk through them.');
-    const head = $('song-head');
-    head.classList.toggle('hidden', !songMode);
-    if (songMode) {
-      const song = currentSong();
-      head.innerHTML = '';
-      const t = document.createElement('span');
-      t.className = 't';
-      t.textContent = song.title;
-      const m = document.createElement('span');
-      m.className = 'm';
-      m.textContent = [song.composer, 'Key ' + song.key.replace('-', 'm'), song.style, rangeText(excerpt.range, song.bars.length)]
-        .filter(Boolean).join(' · ');
-      head.append(t, m);
-    }
+    setStatus('');
+    // The song picker already names the tune; all that is shown beside it is which bars of the form are on screen.
+    $('song-range').textContent = songMode ? rangeText(excerpt.range, currentSong().bars.length) : '';
     draw();
   }
 

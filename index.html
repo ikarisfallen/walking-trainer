@@ -4,11 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796502910">
+  <link rel="stylesheet" href="styles.css?v=1796511330">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f141a">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Walking">
 </head>
 <body>
   <header class="app-header">
-    <h1>Walking Trainer</h1>
     <div class="transport">
       <button id="btn-new" class="btn" title="New pattern (N)">⟳ New</button>
       <button id="btn-listen" class="btn" title="Listen (L)">▶ Listen</button>
@@ -19,21 +26,9 @@
         <label class="click-eighths hidden" title="Each Start writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
       </div>
       <button id="btn-stop" class="btn" title="Stop (Esc)" disabled>■ Stop</button>
-      <a class="btn" id="link-speed" href="speed.html" title="How quickly you answer each kind of note on each chord in Step mode">⏱ Answer speed</a>
-    </div>
-    <div class="beat-light" id="beat-light" title="Beat light: flashes on every beat (brighter on beat 1), metronome on or off">
-      <span id="beat-num"></span>
-    </div>
-    <div class="tempo-box">
-      <label for="tempo">♩ =</label>
-      <div class="seg tempo-seg" id="tempo-seg" aria-label="Tempo">
-        <button data-v="60">60</button>
-        <button data-v="80">80</button>
-        <button data-v="100">100</button>
-        <button data-v="120">120</button>
-        <button data-v="custom">Custom</button>
+      <div class="beat-light" id="beat-light" title="Beat light: flashes on every beat (brighter on beat 1), metronome on or off">
+        <span id="beat-num"></span>
       </div>
-      <input id="tempo" type="number" min="30" max="240" step="1" aria-label="Custom tempo" disabled>
     </div>
   </header>
 
@@ -211,6 +206,7 @@
         <div class="song-pick" id="song-field">
           <select id="song" aria-label="Song"></select>
           <button class="btn small" id="btn-random-song" title="Random song">Random song</button>
+          <span id="song-range" class="song-range" title="The bars of the form shown in the score"></span>
         </div>
         <div class="song-pick drill-pick">
           <label>Drill <select id="drill" aria-label="Drill"></select></label>
@@ -228,11 +224,24 @@
         </div>
       </div>
       <label class="step-toggle" title="No tempo and no metronome. Press Start, then play one note at a time: a note that fits the rule for its beat turns green and the cursor moves on; a note that does not stays red until you find one that does."><input type="checkbox" id="step-mode"> Step mode: no tempo, each note must fit before you move on</label>
+      <div class="under-step">
+        <div class="tempo-box">
+          <label for="tempo">♩ =</label>
+          <div class="seg tempo-seg" id="tempo-seg" aria-label="Tempo">
+            <button data-v="60">60</button>
+            <button data-v="80">80</button>
+            <button data-v="100">100</button>
+            <button data-v="120">120</button>
+            <button data-v="custom">Custom</button>
+          </div>
+          <input id="tempo" type="number" min="30" max="240" step="1" aria-label="Custom tempo" disabled>
+        </div>
+        <a class="btn small" id="link-speed" href="speed.html" title="How quickly you answer each kind of note on each chord in Step mode">⏱ Answer speed</a>
+      </div>
       <p id="step-warn" class="step-warn hidden" role="status"></p>
       <button class="btn small hidden" id="step-back" title="Take back the last note that was accepted and play that beat again">← Back one note</button>
       <button class="btn small hidden" id="step-again" title="Play the finished step-mode line again, with its chords">▶ Play it again</button>
       <p id="drill-hint" class="hint drill-hint"></p>
-      <div id="song-head" class="song-head hidden"></div>
       <div class="status-row">
         <div id="status" class="status"></div>
         <div id="meter-wrap" class="mic-meter hidden" title="Mic level"><div id="mic-level"></div></div>
@@ -309,14 +318,15 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796502910"></script>
-  <script src="js/rhythm.js?v=1796502910"></script>
-  <script src="js/notation.js?v=1796502910"></script>
-  <script src="js/audio.js?v=1796502910"></script>
-  <script src="js/analysis.js?v=1796502910"></script>
-  <script src="js/progress.js?v=1796502910"></script>
-  <script src="js/speed.js?v=1796502910"></script>
-  <script src="js/walking.js?v=1796502910"></script>
-  <script src="js/app.js?v=1796502910"></script>
+  <script src="songs.js?v=1796511330"></script>
+  <script src="js/rhythm.js?v=1796511330"></script>
+  <script src="js/notation.js?v=1796511330"></script>
+  <script src="js/audio.js?v=1796511330"></script>
+  <script src="js/analysis.js?v=1796511330"></script>
+  <script src="js/progress.js?v=1796511330"></script>
+  <script src="js/speed.js?v=1796511330"></script>
+  <script src="js/walking.js?v=1796511330"></script>
+  <script src="js/app.js?v=1796511330"></script>
+  <script src="js/pwa.js?v=1796511330"></script>
 </body>
 </html>

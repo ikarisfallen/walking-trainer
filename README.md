@@ -118,6 +118,16 @@ Use the local server rather than opening `index.html` directly: the piano
 samples only load over http (without them the app says so and plays no piano),
 and some browsers only allow the microphone / MIDI on `localhost` or https.
 
+## Install it as an app
+
+Open the hosted page (https://ikarisfallen.github.io/walking-trainer/) and install it: in Chrome or Edge on a
+computer, the install icon at the right of the address bar (or menu → *Install Walking Trainer*); in Chrome on
+Android, menu → *Add to Home screen*; in Safari on an iPhone or iPad, Share → *Add to Home Screen*. It then opens in
+its own window and works without a connection: pages, scripts, songs and piano samples are kept on the device by
+`sw.js`. The Lead voice's guitar samples come from another site and are kept only once they have been heard online.
+When a new version is pushed, the installed app picks it up the next time it is opened with a connection. Saved
+drills, progress and answer times stay on the device they were made on.
+
 ## Using it
 
 The **Settings** (Score, Pattern, Root notes, Recording) fold away. In a wide window they're a
@@ -361,3 +371,6 @@ stale code; bump it when you change those files.
 - `js/progress.js` — the saved progress log, its chart and table.
 - `tools/analyze-take.js` — checks a saved take's notes against the click in the same recording.
 - `js/app.js` — UI, settings, transport and report.
+- `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `icon-*.png`, `apple-touch-icon.png` — what makes the app installable.
+  `sw.js` lists every file it keeps for offline use: add new files there and raise its `CACHE` name.
+  `tools/make-icons.js` draws the icons.
