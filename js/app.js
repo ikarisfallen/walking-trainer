@@ -960,7 +960,24 @@
 
   const stepEvents = (pat) => pat.events.filter((e) => !e.rest && !e.tie);
 
-  // Redraw, put the cursor on the beat that is waiting, and sound its chord when the chord is new.
+  // Drawing the score is the slow part of handling a note (tens of milliseconds for a full page of bars), so it is
+  // not done inside the note's own handler. It is put off to the next frame, and several notes arriving close
+  // together share one redraw. The timer is there because a hidden page gets no animation frames.
+  let paintQueued = false;
+  function stepPaintSoon() {
+    if (paintQueued) return;
+    paintQueued = true;
+    const go = () => { if (!paintQueued) return; paintQueued = false; stepPaint(); };
+    requestAnimationFrame(go); setTimeout(go, 80);
+  }
+  function stepPaint() {
+    if (!run || run.mode !== 'step') return;
+    draw();
+    const e = stepEvents(run.pat)[run.step.notes.length];
+    if (e) moveCursor(e.index, true);
+  }
+
+  // Redraw (soon), put the cursor on the beat that is waiting, and sound its chord when the chord is new.
   function stepShow() {
     if (!run || run.mode !== 'step') return;
     // When the first beat of a chord has to be one degree of it, name that note over the chord that is coming up.
@@ -972,10 +989,9 @@
     // The "between" rule: over the beat that is waiting, say which case it is (not the note itself).
     const bw = RP.walking.stepWant(run.pat, run.step.notes, settings.rules);
     if (bw) { const be = run.pat.events[bw.index]; review.hints.push({ measure: be.measure, pos: be.pos, text: bw.mode !== 'between' ? `none between: nearest ${bw.side === 'either' ? 'above or below' : bw.side}` : bw.count > 1 ? `between (any of ${bw.count})` : 'between' }); }
-    draw();
+    stepPaintSoon();
     const st = run.step, e = stepEvents(run.pat)[st.notes.length];
     if (!e) return;
-    moveCursor(e.index, true);
     const ch = (run.pat.chords || []).filter((x) => x.start <= e.start + 1e-6).pop();
     if (ch && ch !== st.chord && settings.hearChords && ch.root !== null && ch.root !== undefined) {
       const when = Math.max(RP.audio.getCtx().currentTime + 0.03, (st.busyUntil || 0) + 0.1);
@@ -1080,6 +1096,7 @@
     const r = run, st = r.step;
     run = null;
     RP.audio.onMicBlock(null);
+    paintQueued = false;
     clearOverlay();
     if (review) { review.target = null; review.hints = null; }
     draw();

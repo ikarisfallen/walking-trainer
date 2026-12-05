@@ -356,8 +356,9 @@
   // take (detectOnsets, then pitchOver) over the last second and a half of sound.
   function liveListener(sr, sensitivity) {
     const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22;
-    let buf = new Float32Array(0), t0 = 0;
+    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity;
     const done = [];
+    const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
     const rms = (from, to) => { const a = Math.max(0, Math.round(from * sr)), b = Math.min(buf.length, Math.round(to * sr)); let e = 0; for (let i = a; i < b; i++) e += buf[i] * buf[i]; return b > a ? Math.sqrt(e / (b - a)) : 0; };
     return {
       push(data, t) {
@@ -366,6 +367,19 @@
         buf = all; t0 = t - keep / sr;
         const len = buf.length / sr, out = [];
         if (len < LEAD + NEED) return out;
+        // This runs on the page's own thread about 23 times a second, and the analysis below is the heavy part
+        // (an FFT pass over the whole buffer, then the pitch reader for each new note). Two things keep it from
+        // starving the page:
+        //  - Silence is not analysed. A note has to be heard over the last 0.6 s, so if nothing in that stretch
+        //    reaches the level a note needs, there is nothing to find.
+        //  - It never takes more than about a third of the time. After an analysis that cost c ms, the next one
+        //    waits until 3c ms of sound have gone by. On a fast machine that is every block; on a slow or busy one
+        //    it thins out instead of piling up behind the audio. No note is lost: the buffer holds a second and a
+        //    half, and a note stays in reach for over a second.
+        if (t < nextAt) return out;
+        let loud = 0; for (let i = Math.max(0, buf.length - Math.round(sr * 0.6)); i < buf.length; i += 2) { const v = buf[i] < 0 ? -buf[i] : buf[i]; if (v > loud) loud = v; }
+        if (loud < 0.004) return out;
+        const began = clock();
         for (const on of detectOnsets(buf, sr, sensitivity)) {
           if (on < LEAD || on > len - NEED) continue;       // needs sound before it and enough of the note after it
           const abs = t0 + on;
@@ -377,6 +391,7 @@
           const p = pitchOver(buf, sr, on, on + 0.19);
           if (p && p.conf >= 0.4) out.push({ t: abs, midi: p.midi, octSure: p.octSure });
         }
+        nextAt = t + (3 * (clock() - began)) / 1000 - data.length / sr;
         return out;
       },
     };

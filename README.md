@@ -12,12 +12,18 @@ latency calibration, note detection and timing report.
   shown in four boxes under the picker. Each box can be:
   - `1 3 5 7 2 4 6`: that degree of the chord sounding on the beat (the chord's own third, fifth and seventh where
     it has them, the rest from its scale);
-  - *(chord tone: 1 3 5 7)*: the root, third, fifth or seventh;
-  - *(triad: 1 3 5)*: the root, third or fifth only;
+  - *chord tone (1 3 5 7), no repeat*: the root, third, fifth or seventh, but not the pitch you just played;
+  - *triad (1 3 5), no repeat*: the root, third or fifth only, but not the pitch you just played;
   - the *target* rules, which are measured from the **target**: the first note you play on the next chord (or in the
     next bar, when the chord carries on), however many beats away it is. *scale step above target* and *below*,
-    *2 scale steps above target* and *below*, *half step above target*, *half step below target*, and *any target approach*.
-    Scale steps come from the scale of the chord you are playing over, not the target's chord. These rules and the
+    *2 scale steps above target* and *below*, *half step above target*, *half step below target*, and the either-side versions: *half step above or below target*, *scale step above or below
+    target*, *2 scale steps above or below target*.
+    Scale steps come from the scale of the chord you are playing over, not the target's chord. A chord that fits
+    more than one key counts in all of them: Em7 is the ii of D, the iii of C and the vi of G, so both C and C♯
+    are a scale step above B, and both F and F♯ a step below G. A major seventh chord can be a I or a IV; a
+    dominant or a m6 chord has one scale. A key that does not contain the target note itself is left out. The
+    single-degree boxes follow the same idea: *6* on a minor seventh chord takes the natural or the flat sixth,
+    and *2* the natural or the flat second. These rules and the
     *half step into next* rules go by note name, so an approach note counts in any octave. Drills 8 to 11 use them: over then under, under
     then over, walk down and walk up into the target. In step mode an approach note is accepted when some note that
     fits the target beat is approached correctly by every approach note so far, and the target must then be that note;
@@ -41,7 +47,8 @@ latency calibration, note detection and timing report.
   boxes 1, 2 and 4, and with a chord on every beat each uses box 1. The dot beside Beats 2, 3 and 4 changes this:
   click the dot on Beat 2 or Beat 3 and the last beat of a short chord uses that box instead of box 4. A two-bar
   drill has a dot row for each bar. The choice is saved with the drill.
-- **Chord tone, no repeat** and **triad, no repeat** (under "Chord tones"): like *chord tone* and *triad*, but the
+- **Chord tone, no repeat** and **triad, no repeat** are the only chord-tone rules (the plain ones were removed;
+  built-in drills and saved drills that used them now use these). The
   note may not be the same pitch as the note played just before it. The same note in another octave is allowed. Going back to a note after a different one is fine.
 - **Chord tone between the last two notes** (a rule under "From the note before"): any chord tone lying
   strictly between the two notes before this one, in any octave. D then A on

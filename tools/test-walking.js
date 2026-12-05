@@ -89,10 +89,10 @@ check('3 of a minor chord', W.degreeSemis(3, [3, 7, 10]), [3]);
 check('5 of a half-diminished chord', W.degreeSemis(5, [3, 6, 10]), [6]);
 check('7 of a diminished chord', W.degreeSemis(7, [3, 6, 9]), [9]);
 check('7 of a sixth chord (none written): either', W.degreeSemis(7, [4, 7, 9]), [11, 10]);
-check('6 of a minor seventh (Dorian)', W.degreeSemis(6, [3, 7, 10]), [9]);
+check('6 of a minor seventh: natural (Dorian) or flat (Aeolian, Phrygian)', W.degreeSemis(6, [3, 7, 10]), [9, 8]);
 check('2 of a half-diminished chord: either', W.degreeSemis(2, [3, 6, 10]), [1, 2]);
 check('4 of a major chord', W.degreeSemis(4, [4, 7, 11]), [5]);
-check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone (1, 3, 5 or 7). Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 4. A chord on every beat: each uses Beat 1.');
+check('rules in words', W.describe(['3', 'any', 'tone', 'chrom']), 'Beat 1: the 3rd of the chord. Beat 2: anything. Beat 3: a chord tone (1, 3, 5 or 7) that is not the note you just played (another octave of it is fine). Beat 4: a half step above or below the first note of the next bar. Two chords in a bar: each chord uses Beat 1 then Beat 4. A chord on every beat: each uses Beat 1.');
 
 console.log('-- the free report');
 console.log('-- the note that would have fitted');
@@ -168,7 +168,7 @@ check('one note 40 cents off the rest is counted, not judged', W.analyse(pattern
 
 console.log('-- target rules: measured from the first note of the next chord');
 // Dm7 | G7. With B (the third of G7) as the target: C is a scale step above, D two; A a scale step below, G two; Bb the half step below.
-const OU = ['tone', 'any', 'tu1', 'tcb'], UO = ['tone', 'any', 'tcb', 'tu1'], WD = ['any', 'any', 'tu2', 'tu1'], WU = ['any', 'any', 'td2', 'td1'], AP = ['any', 'any', 'tap', 'tap'];
+const OU = ['tone', 'any', 'tu1', 'tcb'], UO = ['tone', 'any', 'tcb', 'tu1'], WD = ['any', 'any', 'tu2', 'tu1'], WU = ['any', 'any', 'td2', 'td1'], HB = ['any', 'any', 'any', 'tch'];
 check('over then under into the third of G7', score(one, 'D3 F3 C4 Bb3  B3 D3 G3 F3', OU), '4/4');
 check('over then under into the root of G7', score(one, 'D3 F3 A3 Gb3  G3 D3 B3 F3', OU), '4/4');
 check('under then over', score(one, 'D3 F3 Bb3 C4  B3 D3 G3 F3', UO), '4/4');
@@ -178,8 +178,18 @@ check('the same approach notes miss when the target moves', score(one, 'D3 F3 C4
 check('walk down by scale steps', score(one, 'D3 F3 D4 C4  B3 D3 G3 F3', WD), '2/2');
 check('walk up by scale steps', score(one, 'D3 F3 G3 A3  B3 D3 G3 F3', WU), '2/2');
 check('walk up needs scale steps, not half steps', score(one, 'D3 F3 A3 Bb3  B3 D3 G3 F3', WU), '0/2');
-check('any approach: two below, then one above', score(one, 'D3 F3 G3 C4  B3 D3 G3 F3', AP), '2/2');
-check('any approach: a fourth below and a third above are refused', score(one, 'D3 F3 Gb3 Eb4  B3 D3 G3 F3', AP), '0/2');
+check('half step above or below the target: above', score(one, 'D3 F3 A3 C4  B3 D3 G3 F3', HB), '1/1');
+check('half step above or below the target: below', score(one, 'D3 F3 A3 Bb3  B3 D3 G3 F3', HB), '1/1');
+check('a whole step from the target is refused', score(one, 'D3 F3 A3 A3  B3 D3 G3 F3', HB), '0/1');
+check('step mode: either half step is taken, and the target must then be a half step away', [step(one, 'D3 F3 A3', 'C4', HB), step(one, 'D3 F3 A3 C4', 'B3', HB), step(one, 'D3 F3 A3 C4', 'Db4', HB), step(one, 'D3 F3 A3 C4', 'D4', HB)], [true, true, true, false]);
+// Target B3 over Dm7 (D E F G A B C): scale steps above are C4 and D4, below are A3 and G3.
+const S1 = ['any', 'any', 'any', 'ts1'], S2 = ['any', 'any', 'any', 'ts2'];
+check('scale step above or below the target', ['C4', 'A3', 'G3', 'D4'].map((n) => score(one, `D3 F3 E3 ${n}  B3 D3 G3 F3`, S1)), ['1/1', '1/1', '0/1', '0/1']);
+check('two scale steps above or below the target', ['D4', 'G3', 'A3', 'C4'].map((n) => score(one, `D3 F3 E3 ${n}  B3 D3 G3 F3`, S2)), ['1/1', '1/1', '0/1', '0/1']);
+check('step mode takes either side', [step(one, 'D3 F3 E3', 'C4', S1), step(one, 'D3 F3 E3 A3', 'B3', S1), step(one, 'D3 F3 E3 G3', 'B3', S2)], [true, true, true]);
+check('drills saved with the plain chord tone or triad rule now use the no-repeat one', W.cleanRules(['tone', 'triad', 'any', 'any']).slice(0, 4), ['tonen', 'triadn', 'any', 'any']);
+check('the dropdown no longer offers the plain ones', W.RULES.some((r) => r[0] === 'tone' || r[0] === 'triad'), false);
+check('a drill saved with the removed any-approach rule becomes this one', W.cleanRules(['any', 'any', 'tap', 'tap']).slice(0, 4), ['any', 'any', 'tch', 'tch']);
 check('the last bar has no target, so it is not judged', W.analyse(one, take('D3 F3 C4 Bb3  B3 D3 C4 Bb3'), { rules: ['any', 'any', 'tu1', 'tcb'] }).drill.total, 2);
 // Two chords a bar: the target is the first note of the next chord, two beats on.
 check('two chords a bar: each chord aims at the next', score(twoPerBar, 'Bb3 Ab3 A3 Db3  D3 Gb3 G3 Db3  D3 Gb3 G3 F3', ['any', 'any', 'any', 'tcb']), '5/5');
@@ -307,6 +317,23 @@ check('after F Gb: F below is the only one within reach', side('F3 Gb3'), 'below
 check('after A Ab: A above is the only one within reach', side('A3 Ab3'), 'above');
 check('between case has no side', W.stepWant(one, [midi('D3'), midi('A3')], BW).side, null);
 check('how many chord tones lie between: one for D to A, two for D to C', [W.stepWant(one, [midi('D3'), midi('A3')], BW).count, W.stepWant(one, [midi('D3'), midi('C4')], BW).count], [1, 2]);
+
+console.log('-- a minor chord sits in more than one key');
+// Em7 | Am7. Target A (beat 1 of bar 2 as the root). On Em7 a scale step above A is B in every key; a step below
+// A is G. Use a target of B instead to reach the notes that differ: put the 2nd of Am7 (B) on beat 1.
+const EM = barsPattern([[[0, { label: 'Em7', root: 4, tones: [3, 7, 10] }]], [[0, { label: 'Am7', root: 9, tones: [3, 7, 10] }]]]);
+const above = (n, rule) => score(EM, `E3 G3 B3 ${n}  B3 C4 E4 G3`, ['any', 'any', 'any', rule || 'tu1']);
+check('Em7, a scale step above B: C♯ (D major) and C (C or G major) both count', [above('Db4'), above('C4')], ['1/1', '1/1']);
+check('but not D, which is two steps', above('D4'), '0/1');
+check('two steps above B: D (via C or C♯) and... E is three', [above('D4', 'tu2'), above('E4', 'tu2')], ['1/1', '0/1']);
+const belowG = (n) => score(EM, `E3 G3 B3 ${n}  G3 C4 E4 G3`, ['any', 'any', 'any', 'td1']);
+check('a scale step below G: F♯ (D or G major) and F (C major) both count', [belowG('Gb3'), belowG('F3')], ['1/1', '1/1']);
+check('scales of Em7: Dorian, Aeolian, Phrygian', W.scalesOf([3, 7, 10]).length, 3);
+check('a m6 chord keeps only Dorian', W.scalesOf([3, 7, 9]).length, 1);
+check('a dominant chord keeps only its own scale', W.scalesOf([4, 7, 10]).length, 1);
+check('a major seventh chord can be a I or a IV', W.scalesOf([4, 7, 11]).length, 2);
+check('the 6th of a minor seventh chord: natural or flat', W.degreeSemis(6, [3, 7, 10]).slice().sort(), [8, 9]);
+check('the 2nd of a minor seventh chord: natural or flat', W.degreeSemis(2, [3, 7, 10]).slice().sort(), [1, 2]);
 
 console.log('-- target rules in step mode');
 check('beat 3: C is a scale step above B, a chord tone of G7', step(one, 'D3 F3', 'C4', OU), true);
