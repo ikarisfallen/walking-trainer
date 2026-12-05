@@ -320,6 +320,11 @@ main { min-width: 0; }
 .rule-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .rule-row label { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 600; color: var(--muted); }
 .rule-row select { min-width: 0; width: 100%; }
+/* A two-bar drill: "Bar 1" and "Bar 2" headings, each over its own four boxes. In a one-bar drill both are hidden. */
+.rule-bar-head { grid-column: 1 / -1; font-size: .78rem; font-weight: 700; color: var(--text); margin-top: 2px; }
+.rule-row:not(.two) .rule-bar-head, .rule-row:not(.two) .bar2 { display: none; }
+.drill-bars { flex: 0 0 auto; }
+.drill-bars button { padding: 4px 10px; font-size: .82rem; }
 .drill-save { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .drill-save input { flex: 1 1 160px; min-width: 0; }
 @media (max-width: 520px) { .rule-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -337,6 +342,29 @@ main { min-width: 0; }
 }
 
 /* The small (i) beside Beat 4: its tooltip says when that box is used. */
+/* The answer-speed page (speed.html). */
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.sp-main { max-width: 1100px; margin: 0 auto; padding: 16px 18px 40px; }
+.sp-intro, .sp-note, .sp-empty { color: var(--muted); font-size: .9rem; line-height: 1.45; }
+.sp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 16px; }
+.sp-key { font-size: .8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.sp-key i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+.sp-cards { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.sp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 16px; min-width: 120px; }
+.sp-card b { display: block; font-size: 1.5rem; }
+.sp-card span { font-size: .8rem; color: var(--muted); }
+.sp-main h2 { font-size: 1.05rem; margin: 22px 0 6px; }
+.sp-main h3 { font-size: .95rem; margin: 0 0 6px; }
+.sp-table { border-collapse: collapse; font-size: .85rem; }
+.sp-table th, .sp-table td { border: 1px solid var(--border); padding: 5px 9px; text-align: center; white-space: nowrap; }
+.sp-table tbody th { text-align: left; font-weight: 600; }
+.sp-table thead th { background: var(--surface-2); font-weight: 600; }
+.sp-cell { min-width: 52px; font-variant-numeric: tabular-nums; }
+.sp-cell small { margin-left: 5px; font-size: .7em; opacity: .7; }
+.sp-maps { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+.sp-map { overflow-x: auto; max-width: 100%; }
+/* The dot beside Beats 2, 3 and 4: which of them a two-beat chord uses for its second beat. */
+.rule-dot { margin: 0 0 0 6px; vertical-align: -2px; width: 13px; height: 13px; accent-color: var(--accent); cursor: pointer; }
 .rule-info { margin-left: 5px; font-size: .85em; color: var(--accent); cursor: help; }
 /* Step mode toggle under the drill's rules. */
 .step-toggle { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .9rem; max-width: 100%; }

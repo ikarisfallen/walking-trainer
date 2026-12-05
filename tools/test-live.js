@@ -55,5 +55,15 @@ expect('the same note three times', q([43, 43, 43]));
 expect('long waits between notes (nothing invented while a note dies away)', [[38, 2.5, true], [45, 3, true], [41, 2, false]]);
 expect('quick notes, four to the second', [38, 40, 41, 43, 45, 43, 41, 40].map((m) => [m, 0.25, false]));
 
+// Octave placement: an unsure octave follows the last few notes; a sure one stays.
+const same = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : '  got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)}`); };
+same('unsure octave: placed nearest the last few notes', A.placeOctave(50, false, [36, 38, 40]), 38);
+same('sure octave: left where it was read', A.placeOctave(50, true, [36, 38, 40]), 50);
+same('unsure and already nearest: unchanged', A.placeOctave(41, false, [36, 38, 40]), 41);
+same('read above the range: brought down next to the line', A.placeOctave(62, true, [45, 47, 48]), 50);
+same('first note of a line: only kept in range', [A.placeOctave(40, false, []), A.placeOctave(64, false, [])], [40, 52]);
+same('never placed outside F1 to F3', A.placeOctave(34, false, [31, 30, 29]), 34);
+same('a clean plucked note is read with a sure octave', (() => { const x = new Float32Array(SR * 2); pluck(x, 0.5, 38, 0.8, 1, false); return A.pitchOver(x, SR, 0.5, 1.3).octSure; })(), true);
+
 console.log(bad ? `${bad} problem(s)` : 'all live-listening checks passed');
 process.exit(bad ? 1 : 0);

@@ -38,7 +38,37 @@ latency calibration, note detection and timing report.
 - In 3/4 the three beats use boxes 1, 2 and 4: the last beat of the bar always takes the fourth box.
 - The boxes follow the chords, not just the bar. With two chords in a bar each chord uses boxes 1 and 4: box 1 on
   its first beat and box 4, the one that leads into what comes next, on its last. A chord lasting three beats uses
-  boxes 1, 2 and 4, and with a chord on every beat each uses box 1. The small (i) beside Beat 4 says the same.
+  boxes 1, 2 and 4, and with a chord on every beat each uses box 1. The dot beside Beats 2, 3 and 4 changes this:
+  click the dot on Beat 2 or Beat 3 and the last beat of a short chord uses that box instead of box 4. A two-bar
+  drill has a dot row for each bar. The choice is saved with the drill.
+- **Chord tone, no repeat** and **triad, no repeat** (under "Chord tones"): like *chord tone* and *triad*, but the
+  note may not be the same pitch as the note played just before it. The same note in another octave is allowed. Going back to a note after a different one is fine.
+- **Chord tone between the last two notes** (a rule under "From the note before"): any chord tone lying
+  strictly between the two notes before this one, in any octave. D then A on
+  Dm7 asks for F. When no chord tone lies between them (or there is only one note so far), it asks for the
+  nearest chord tone to the last note, like "nearest chord tone", but never the last note again. In step mode the waiting beat is labelled in
+  blue "between" or "none between: nearest above" (or "below", or "above or below"), to say which case applies
+  and which side of the last note the nearest chord tone is on; the note itself is not given. When
+  more than one chord tone lies between, any of them is accepted and it reads "between (any of 2)".
+- **Answer speed** (the ⏱ button, `speed.html`). In step mode every answer is timed, from the moment the note
+  before it was accepted to the moment the right note arrives; wrong tries count towards the time. Each time is
+  filed under the chord's root and quality, the rule in that beat's box, and where the beat sits: *on* the chord
+  (its first beat), *within* it, or *leading into* it. A beat whose rule looks ahead (half step into the next
+  note, any target rule) is filed under the chord of the note it approaches, so being slow to find the note above
+  the third of G7 counts against G7 even though Dm7 is sounding. Not timed: the first note of a run, a note taken
+  back, a box set to *(any)*, anything over 20 seconds. The page shows averages by kind of answer, by kind of
+  chord, and one root-by-answer table per chord quality. Totals are kept in this browser (`walking-trainer:answers`).
+- **Numbers over the bar.** In step mode the bar being played shows, in blue over each beat, the degree that beat
+  has to be (1 3 5 7) wherever its box names one degree; the 🎯 note over the next chord is as before.
+- **How notes are written.** Each note is spelled to fit the chord it is played over, counting letters from the
+  chord's root as the symbol spells it: E♭ G B♭ D♭ over E♭7, D♯ and F♯ over B7, C♭ as the third of A♭m7. Where
+  that would need a double sharp or double flat, the plain name is used. When the pitch reader is unsure which
+  octave a note was in (the same note an octave away scored nearly as well), or reads it outside F1 to F3, the
+  note is placed in the octave nearest the last three notes.
+- **1 bar / 2 bars** (beside the drill picker) sets how long the drill is. With 2 bars there are two rows of boxes,
+  Bar 1 and Bar 2, each with its own Beat 1 to 4. Bar 1's rules are used in the first bar of the exercise and every
+  second bar after it, Bar 2's in the bars between. Switching to 2 bars starts Bar 2 as a copy of Bar 1; switching
+  back keeps Bar 1 only. A saved drill remembers its length.
 - **Step mode** (the checkbox under the rule boxes) takes the tempo away. Press Start and play one note at a time:
   a note that fits the rule for its beat turns green and the cursor moves on; a note that does not is shown in red
   with the reason, and the cursor waits. There is no metronome and no count-in, and each chord sounds once when

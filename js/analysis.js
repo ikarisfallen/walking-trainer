@@ -328,7 +328,27 @@
     let best = r[0];
     if (best.c.grid) { const tuned = r.find((o) => !o.c.grid && Math.abs(12 * Math.log2(o.c.f / best.c.f)) < 0.6 && o.s >= 0.6 * best.s); if (tuned) best = tuned; }
     const second = r.find((o) => Math.abs(12 * Math.log2(o.c.f / best.c.f)) > 0.6);
-    return { midi: 69 + 12 * Math.log2(best.c.f / 440), conf: second && second.s > 0 ? best.s / (best.s + second.s) : 1 };
+    // How sure the octave is: the same note name one or two octaves away is the usual wrong reading, so when that
+    // candidate scores at least half as well as the winner, the octave is called unsure (see placeOctave).
+    const twin = r.find((o) => { const d = Math.abs(12 * Math.log2(o.c.f / best.c.f)); return Math.abs(d - 12) < 0.6 || Math.abs(d - 24) < 0.6; });
+    return { midi: 69 + 12 * Math.log2(best.c.f / 440), conf: second && second.s > 0 ? best.s / (best.s + second.s) : 1, octSure: !twin || twin.s < 0.5 * best.s };
+  }
+
+  // Where to put a note whose octave is in doubt: the octave nearest the last few notes (their average), inside the
+  // range the staff shows (F1 to F3 sounding). A note read outside that range is treated as in doubt too. A note
+  // whose octave is sure, or the first note of a line, stays where it was read.
+  const OCT_LOW = 29, OCT_HIGH = 53;
+  function placeOctave(midi, sure, recent) {
+    if (midi === null || midi === undefined) return midi;
+    const prev = (recent || []).filter((v) => v !== null && v !== undefined).slice(-3);
+    let v = midi;
+    if (prev.length && (!sure || v < OCT_LOW - 0.5 || v > OCT_HIGH + 0.5)) {
+      const ref = prev.reduce((a, b) => a + b, 0) / prev.length;
+      v = ref + ((((midi - ref + 6) % 12) + 12) % 12) - 6;
+    }
+    while (v < OCT_LOW - 0.5) v += 12;
+    while (v > OCT_HIGH + 0.5) v -= 12;
+    return v;
   }
 
   // Notes as they are played. Give it each block of input with the time of its first sample; it gives back the notes
@@ -355,7 +375,7 @@
           const after = rms(on + 0.02, on + 0.12), before = rms(on - 0.045, on - 0.01);
           if (after < 0.004 || after < before * 1.25) continue;
           const p = pitchOver(buf, sr, on, on + 0.19);
-          if (p && p.conf >= 0.4) out.push({ t: abs, midi: p.midi });
+          if (p && p.conf >= 0.4) out.push({ t: abs, midi: p.midi, octSure: p.octSure });
         }
         return out;
       },
@@ -434,5 +454,5 @@
     };
   }
 
-  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, liveListener, grade };
+  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, placeOctave, liveListener, grade };
 })(window.RP = window.RP || {});

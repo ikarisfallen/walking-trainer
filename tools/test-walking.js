@@ -201,6 +201,113 @@ check('half step above the target: C into B', score(one, 'D3 F3 A3 C4  B3 D3 G3 
 check('half step above the target: Bb is below it, so it is refused', score(one, 'D3 F3 A3 Bb3  B3 D3 G3 F3', ['any', 'any', 'any', 'tca']), '0/1');
 check('step mode: Ab is a half step above G, the root of G7', step(one, 'D3 F3 A3', 'Ab3', ['1', 'any', 'any', 'tca']), true);
 
+console.log('-- two-bar drills: eight rules, the two bars taking turns');
+const TWO = ['1', 'any', 'any', 'any', '3', 'any', 'any', 'any'];
+check('eight rules are kept', W.codes(W.cleanRules(TWO)).length, 8);
+check('four rules stay four', W.codes(W.cleanRules(['1', 'any', 'any', 'any'])).length, 4);
+check('bar 1 wants the root, bar 2 the third', score(one, 'D3 F3 A3 C4  B3 D3 G3 F3', TWO), '2/2');
+check('the root in bar 2 is wrong there', score(one, 'D3 F3 A3 C4  G3 D3 G3 F3', TWO), '1/2');
+check('four bars: 1 and 3 use the first set, 2 and 4 the second', score(barsPattern([[[0, DM]], [[0, G7]], [[0, DM]], [[0, G7]]]), 'D3 F3 A3 C4  B3 D3 G3 F3  D3 F3 A3 C4  B3 D3 G3 F3', TWO), '4/4');
+check('step mode: bar 2 refuses the root and takes the third', [step(one, 'D3 F3 A3 C4', 'G3', TWO), step(one, 'D3 F3 A3 C4', 'B3', TWO)], [false, true]);
+check('an approach in bar 1 aims at bar 2 by bar 2\'s rule', step(one, 'D3 F3 A3', 'Bb3', ['any', 'any', 'any', 'tcb', '3', 'any', 'any', 'any']), true);
+check('and a half step under the root is refused when bar 2 wants the third', step(one, 'D3 F3 A3', 'Gb3', ['any', 'any', 'any', 'tcb', '3', 'any', 'any', 'any']), false);
+check('described bar by bar', /^Bar 1\. Beat 1: the root of the chord\..* Bar 2\. Beat 1: the 3rd of the chord\./.test(W.describe(TWO)), true);
+
+console.log('-- which box a two-beat chord uses for its second beat');
+const SH = (r, ...s) => r.concat(s);
+check('cleaned rules carry the choice, box 4 by default', W.cleanRules(['1', 'any', 'any', 'any']), ['1', 'any', 'any', 'any', 's4']);
+check('two bars carry one each', W.cleanRules(TWO).slice(8), ['s4', 's4']);
+check('a choice is kept', W.cleanRules(SH(['1', '3', 'any', '5'], 's2')).slice(4), ['s2']);
+// twoPerBar is Bb A7 | Dm G7 | Dm G7.
+const R135 = ['1', '3', 'any', '5'];
+check('default: second beat of each chord uses box 4 (fifth)', score(twoPerBar, 'Bb2 F3 A2 E3  D3 A3 G3 D3  D3 A3 G3 D3', R135), '12/12');
+check('with box 2 chosen it wants the third instead', score(twoPerBar, 'Bb2 F3 A2 E3  D3 A3 G3 D3  D3 A3 G3 D3', SH(R135, 's2')), '6/12');
+check('and thirds pass', score(twoPerBar, 'Bb2 D3 A2 Db3  D3 F3 G3 B3  D3 F3 G3 B3', SH(R135, 's2')), '12/12');
+check('box 3 can be chosen too', score(twoPerBar, 'Bb2 Bb2 A2 A2  D3 D3 G3 G3  D3 D3 G3 G3', SH(['1', '3', '1', '5'], 's3')), '12/12');
+check('step mode follows the choice', [step(twoPerBar, 'Bb2', 'D3', SH(R135, 's2')), step(twoPerBar, 'Bb2', 'F3', SH(R135, 's2'))], [true, false]);
+check('two-bar drill: each bar has its own choice', score(twoPerBar, 'Bb2 D3 A2 Db3  D3 A3 G3 D3  D3 F3 G3 B3', SH(R135.concat(R135), 's2', 's4')), '12/12');
+check('the description names the box', / each chord uses Beat 1 then Beat 2\./.test(W.describe(SH(['1', '3', 'any', '5'], 's2'))), true);
+check('all (any) is still the free report whatever the dot', /^Walk however/.test(W.describe(SH(['any', 'any', 'any', 'any'], 's2'))), true);
+
+console.log('-- spelling a note to fit its chord');
+const sp = (note, label, root, tones) => { const k = W.spell(midi(note), { label, root, tones }); return k.name + k.oct; };
+const DOM = [4, 7, 10], MAJ7 = [4, 7, 11], MIN7 = [3, 7, 10], HALFDIM = [3, 6, 10], DIM7 = [3, 6, 9];
+check('E♭7: root, third, fifth, seventh', ['Eb2', 'G2', 'Bb2', 'Db3'].map((n) => sp(n, 'E♭7', 3, DOM)), ['E♭2', 'G2', 'B♭2', 'D♭3']);
+check('B7: third and fifth are sharps', ['Eb3', 'Gb3', 'A3'].map((n) => sp(n, 'B7', 11, DOM)), ['D♯3', 'F♯3', 'A3']);
+check('F♯m7', ['Gb2', 'A2', 'Db3', 'E3'].map((n) => sp(n, 'F♯m7', 6, MIN7)), ['F♯2', 'A2', 'C♯3', 'E3']);
+check('A♭△7: the seventh is G, the fourth D♭', ['Ab2', 'C3', 'Db3', 'G3'].map((n) => sp(n, 'A♭△7', 8, MAJ7)), ['A♭2', 'C3', 'D♭3', 'G3']);
+check('A♭m7: the third is C♭, in the octave that keeps it where B sounds', sp('B2', 'A♭m7', 8, MIN7), 'C♭3');
+check('C7: ♭9 is D♭, ♯9 is D♯, ♯11 is F♯, ♭13 is A♭', ['Db3', 'Eb3', 'Gb3', 'Ab3'].map((n) => sp(n, 'C7', 0, DOM)), ['D♭3', 'D♯3', 'F♯3', 'A♭3']);
+check('Aø7: the fifth is E♭', sp('Eb3', 'Aø7', 9, HALFDIM), 'E♭3');
+check('Cm7: third E♭, seventh B♭', ['Eb3', 'Bb3'].map((n) => sp(n, 'Cm7', 0, MIN7)), ['E♭3', 'B♭3']);
+check('D7: third F♯, and the half step under it E♯', ['Gb2', 'F2'].map((n) => sp(n, 'D7', 2, DOM)), ['F♯2', 'E♯2']);
+check('C°7: the seventh is A (double flat avoided)', sp('A2', 'C°7', 0, DIM7), 'A2');
+check('G♭△7: ♭6 would be a double flat, so the plain flat name is used', sp('D3', 'G♭△7', 6, MAJ7), 'D3');
+check('no chord: flats', W.spell(midi('Eb3'), null).name, 'E♭');
+
+console.log('-- answer speed: which chord an answer is filed under');
+// one is Dm7 | G7, one chord a bar.
+const info = (i, rules) => { const a = W.answerInfo(one, i, rules); return a && [a.rule, a.place, one.events.filter((e) => !e.rest && !e.tie).findIndex((e) => e.index === a.at)]; };
+const R37 = ['3', 'any', '7', 'above'];
+check('beat 1 of Dm7 asks for the 3rd, on the chord', info(0, R37), ['3', 'on', 0]);
+check('beat 2 is (any): not timed', info(1, R37), null);
+check('beat 3 asks for the 7th, within the chord', info(2, R37), ['7', 'in', 2]);
+check('beat 4 leads into G7: filed under beat 1 of the next bar', info(3, R37), ['above', 'into', 4]);
+check('beat 1 of G7 is on that chord', info(4, R37), ['3', 'on', 4]);
+check('a target rule on beat 3 is filed under the target too', info(2, ['3', 'any', 'tu1', 'tcb']), ['tu1', 'into', 4]);
+check('the last beat of the exercise has nothing to lead into', info(7, R37), null);
+
+console.log('-- the degree numbers shown over the bar being played');
+const hints = (i, rules) => W.barHints(one, i, rules).map((h) => h.text).join(' ');
+check('1 3 5 7 over the first bar', hints(0, ['1', '3', '5', '7']), '1 3 5 7');
+check('still the first bar on its last beat', W.barHints(one, 3, ['1', '3', '5', '7']).length, 4);
+check('only the boxes that name a degree', hints(4, ['3', 'any', '7', 'above']), '3 7');
+check('none when no box names a degree', hints(0, ['tone', 'any', 'tone', 'chrom']), '');
+
+console.log('-- chord tone between the last two notes');
+const BW = ['any', 'any', 'betw', 'any'];
+check('D up to A on Dm7: F is the chord tone between', score(one, 'D3 A3 F3 C4  B3 G3 F3 D3', BW), '2/2');
+check('C is a chord tone but not between D and A', score(one, 'D3 A3 C4 C4  B3 G3 F3 D3', BW), '1/2');
+check('D up to C: F and A are both between, and either is taken', [score(one, 'D3 C4 A3 C4  B3 G3 F3 D3', BW), score(one, 'D3 C4 F3 C4  B3 G3 F3 D3', BW)], ['2/2', '2/2']);
+check('step mode takes either as well, but not D or C', ['A3', 'F3', 'D3', 'C4'].map((n) => step(one, 'D3 C4', n, BW)), [true, true, false, false]);
+check('nothing between D and E: the nearest chord tone instead', score(one, 'D3 E3 F3 C4  B3 G3 F3 D3', BW), '2/2');
+check('the blue note is the one wanted', wants(one, 'D3 A3 C4 C4  B3 G3 F3 D3', BW).filter((x) => x !== null && x !== undefined), [midi('F3')]);
+check('step mode: F is taken, C refused', [step(one, 'D3 A3', 'F3', BW), step(one, 'D3 A3', 'C4', BW)], [true, false]);
+check('step mode, any octave of the note', step(one, 'D3 A3', 'F4', BW), true);
+check('on beat 2 there is only one note before: nearest chord tone', [step(one, 'D3', 'C3', ['any', 'betw', 'any', 'any']), step(one, 'D3', 'A3', ['any', 'betw', 'any', 'any'])], [true, false]);
+check('described', /lies between the last two notes/.test(W.describe(BW)), true);
+
+console.log('-- chord tone and triad, no repeat');
+const NR = ['tonen', 'tonen', 'tonen', 'tonen'];
+check('four different chord tones in each bar', score(one, 'D3 F3 A3 C4  B3 D3 G3 F3', NR), '8/8');
+check('the same note twice is refused the second time', score(one, 'D3 D3 A3 C4  B3 D3 G3 F3', NR), '7/8');
+check('another octave of the note before is not a repeat', score(one, 'D3 D4 A3 C4  B3 D3 G3 F3', NR), '8/8');
+check('step mode: the octave is taken, the same pitch is not', [step(one, 'D3', 'D4', NR), step(one, 'D3', 'D3', NR)], [true, false]);
+check('going back to a note after another is fine', score(one, 'D3 F3 D3 F3  G3 B3 G3 B3', NR), '8/8');
+check('still has to be a chord tone', score(one, 'D3 E3 A3 C4  B3 D3 G3 F3', NR), '7/8');
+check('triad, no repeat: the seventh is out', score(one, 'D3 F3 A3 C4  B3 D3 G3 B3', ['triadn', 'triadn', 'triadn', 'triadn']), '7/8');
+check('step mode refuses the repeat and takes another chord tone', [step(one, 'D3', 'D3', NR), step(one, 'D3', 'F3', NR)], [false, true]);
+check('across the barline too: C on Dm7 then... D on G7 is fine, D after D is not', [step(one, 'D3 F3 A3 C4', 'D3', NR), step(one, 'D3 F3 A3 D3', 'D3', NR)], [true, false]);
+check('the blue note is never the repeated one', wants(one, 'D3 D3 A3 C4  B3 D3 G3 F3', NR).filter((x) => x !== null && x !== undefined).every((m) => m !== midi('D3')), true);
+check('described', /not the note you just played \(another octave/.test(W.describe(NR)), true);
+
+check('fallback: the last note again is refused, even as a chord tone (C D then D on Dm7)', [step(one, 'C3 D3', 'D3', BW), step(one, 'C3 D3', 'D4', BW), step(one, 'C3 D3', 'C3', BW), step(one, 'C3 D3', 'F3', BW)], [false, false, true, false]);
+
+console.log('-- the note the between rule wants, for the blue label');
+const sw = (before, rules) => { const r = W.stepWant(one, before.split(' ').filter(Boolean).map(midi), rules); return r && [r.midi % 12, r.mode]; };
+check('D then A on Dm7: F, between', sw('D3 A3', BW), [midi('F3') % 12, 'between']);
+check('D then C: A, between (closest to the last note)', sw('D3 C4', BW), [midi('A3') % 12, 'between']);
+check('D then E: nothing between, so the nearest chord tone', sw('D3 E3', BW)[1], 'nearest');
+check('no label on a beat with another rule', sw('D3', BW), null);
+const side = (before) => W.stepWant(one, before.split(' ').map(midi), BW).side;
+check('fallback after D E on Dm7: D below and F above are both close enough', side('D3 E3'), 'either');
+check('after C B: C a half step above is the nearest (A is a whole step below, also allowed)', side('C4 B3'), 'either');
+check('after A Bb: A below is a half step, C above a whole step: either', side('A3 Bb3'), 'either');
+check('after F Gb: F below is the only one within reach', side('F3 Gb3'), 'below');
+check('after A Ab: A above is the only one within reach', side('A3 Ab3'), 'above');
+check('between case has no side', W.stepWant(one, [midi('D3'), midi('A3')], BW).side, null);
+check('how many chord tones lie between: one for D to A, two for D to C', [W.stepWant(one, [midi('D3'), midi('A3')], BW).count, W.stepWant(one, [midi('D3'), midi('C4')], BW).count], [1, 2]);
+
 console.log('-- target rules in step mode');
 check('beat 3: C is a scale step above B, a chord tone of G7', step(one, 'D3 F3', 'C4', OU), true);
 check('beat 3: Db is a scale step above nothing in G7', step(one, 'D3 F3', 'Db4', OU), false);

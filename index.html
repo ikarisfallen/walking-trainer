@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796418861">
+  <link rel="stylesheet" href="styles.css?v=1796492970">
 </head>
 <body>
   <header class="app-header">
@@ -19,6 +19,7 @@
         <label class="click-eighths hidden" title="Each Start writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
       </div>
       <button id="btn-stop" class="btn" title="Stop (Esc)" disabled>■ Stop</button>
+      <a class="btn" id="link-speed" href="speed.html" title="How quickly you answer each kind of note on each chord in Step mode">⏱ Answer speed</a>
     </div>
     <div class="beat-light" id="beat-light" title="Beat light: flashes on every beat (brighter on beat 1), metronome on or off">
       <span id="beat-num"></span>
@@ -61,6 +62,16 @@
             <label for="click-vol">Click</label>
             <input id="click-vol" type="range" min="0" max="200" step="5">
             <output id="click-vol-out" for="click-vol"></output>
+          </div>
+          <div class="tempo-box" title="How loud the piano chords are: under Listen, under a played-back take, and in step mode">
+            <label for="chord-vol">Chords</label>
+            <input id="chord-vol" type="range" min="0" max="200" step="5">
+            <output id="chord-vol-out" for="chord-vol"></output>
+          </div>
+          <div class="tempo-box" title="How loud the lead voice is: the notes you type, and the line played back at the end of step mode">
+            <label for="lead-vol">Lead</label>
+            <input id="lead-vol" type="range" min="0" max="200" step="5">
+            <output id="lead-vol-out" for="lead-vol"></output>
           </div>
           <div class="tempo-box">
             <span>Clicks</span>
@@ -203,12 +214,13 @@
         </div>
         <div class="song-pick drill-pick">
           <label>Drill <select id="drill" aria-label="Drill"></select></label>
+          <div class="seg drill-bars" id="drill-bars" role="group" aria-label="How many bars the drill lasts"><button data-v="1" title="One set of four rules, used in every bar">1 bar</button><button data-v="2" title="Two sets of four rules: bar 1 and bar 2 take turns through the exercise">2 bars</button></div>
         </div>
         <div class="drill-build" id="drill-build">
           <div class="rule-row" id="rule-row"></div>
           <div class="drill-save">
             <input id="drill-name" type="text" maxlength="60" aria-label="Drill name" placeholder="Name for this drill">
-            <button class="btn small" id="drill-save-new" title="Save these four rules as a new drill under this name">Save as new</button>
+            <button class="btn small" id="drill-save-new" title="Save these rules as a new drill under this name">Save as new</button>
             <button class="btn small" id="drill-update" title="Save these rules and this name over the drill that is selected">Update</button>
             <button class="btn small hidden" id="drill-reset" title="Put this built-in drill back as it came">Reset</button>
             <button class="btn small hidden" id="drill-delete" title="Delete this drill">Delete</button>
@@ -296,13 +308,14 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796418861"></script>
-  <script src="js/rhythm.js?v=1796418861"></script>
-  <script src="js/notation.js?v=1796418861"></script>
-  <script src="js/audio.js?v=1796418861"></script>
-  <script src="js/analysis.js?v=1796418861"></script>
-  <script src="js/progress.js?v=1796418861"></script>
-  <script src="js/walking.js?v=1796418861"></script>
-  <script src="js/app.js?v=1796418861"></script>
+  <script src="songs.js?v=1796492970"></script>
+  <script src="js/rhythm.js?v=1796492970"></script>
+  <script src="js/notation.js?v=1796492970"></script>
+  <script src="js/audio.js?v=1796492970"></script>
+  <script src="js/analysis.js?v=1796492970"></script>
+  <script src="js/progress.js?v=1796492970"></script>
+  <script src="js/speed.js?v=1796492970"></script>
+  <script src="js/walking.js?v=1796492970"></script>
+  <script src="js/app.js?v=1796492970"></script>
 </body>
 </html>

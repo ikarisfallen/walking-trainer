@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Answer speed · Walking Trainer</title>
+  <link rel="stylesheet" href="styles.css?v=1796492970">
+</head>
+<body class="speed-page">
+  <header class="app-header">
+    <h1>Answer speed</h1>
+    <a class="btn" href="index.html">← Back to the trainer</a>
+  </header>
+  <div class="sp-main">
+    <p class="sp-intro">How long each note took you to answer in Step mode, from the moment the note before it was accepted to the moment the right note arrived (wrong tries count towards the time). An approach note is filed under the chord it leads into, not the chord that was sounding. The first note of a run, a note you took back, a box set to (any), and anything over 20 seconds are not counted.</p>
+    <div class="sp-bar">
+      <div class="seg" id="sp-place" role="group" aria-label="Which beats to show">
+        <button data-v="all" class="active">All</button>
+        <button data-v="on" title="The first beat of a chord">On the chord</button>
+        <button data-v="in" title="A later beat of the same chord">Within the chord</button>
+        <button data-v="into" title="Approach notes, filed under the chord they lead into">Leading into the chord</button>
+      </div>
+      <span class="sp-key"><i style="background:hsl(130 65% 50%)"></i>1.5 s or quicker <i style="background:hsl(65 65% 50%)"></i> <i style="background:hsl(0 65% 50%)"></i>6 s or slower</span>
+      <button class="link" id="sp-clear">Clear all answer times</button>
+    </div>
+    <div id="sp-out"></div>
+  </div>
+  <script src="js/speed.js?v=1796492970"></script>
+  <script>
+    (function () {
+      let place = 'all';
+      const out = document.getElementById('sp-out'), show = () => RP.speed.render(out, place);
+      document.querySelectorAll('#sp-place button').forEach((b) => { b.onclick = () => { place = b.dataset.v; document.querySelectorAll('#sp-place button').forEach((x) => x.classList.toggle('active', x === b)); show(); }; });
+      document.getElementById('sp-clear').onclick = () => { if (window.confirm('Clear every answer time? This cannot be undone.')) { RP.speed.clear(); show(); } };
+      window.addEventListener('storage', show);
+      show();
+    })();
+  </script>
+</body>
+</html>

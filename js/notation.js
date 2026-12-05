@@ -156,9 +156,12 @@
         } else if (pit) {
           // The note played and, where the rule was missed and a note would have met it, that note as well (blue).
           const has = pit.want !== null && pit.want !== undefined && pit.want !== pit.midi;
-          let k = pitchKey(pit.midi, review.sharp), w = has ? pitchKey(pit.want, review.sharp) : null;
+          // Spelled to fit the chord sounding there (E♭ over E♭7, D♯ over B7): see RP.walking.spell.
+          const chordHere = (pattern.chords || []).filter((c) => c.start <= e.start + 1e-6).pop() || null;
+          const sp = (midi, other) => (RP.walking && RP.walking.spell ? RP.walking.spell(midi, chordHere, other) : pitchKey(midi, other ? !review.sharp : review.sharp));
+          let k = sp(pit.midi), w = has ? sp(pit.want) : null;
           // Two notes a half step apart can land on the same line (D♭ and D). Spell the one with the accidental the other way.
-          if (w && w.letter === k.letter && w.oct === k.oct) { if (k.acc) k = pitchKey(pit.midi, !review.sharp); else w = pitchKey(pit.want, !review.sharp); }
+          if (w && w.letter === k.letter && w.oct === k.oct) { if (k.acc) k = sp(pit.midi, true); else w = sp(pit.want, true); if (w.letter === k.letter && w.oct === k.oct) { if (k.acc) k = pitchKey(pit.midi, k.acc === 'b'); else w = pitchKey(pit.want, w.acc === 'b'); } }
           const parts = [{ k, mine: true, midi: pit.midi }].concat(w ? [{ k: w, mine: false, midi: pit.want }] : []).sort((p, q) => p.midi - q.midi); // VexFlow wants low to high
           sn = new VF.StaveNote({ keys: parts.map((p) => `${p.k.letter}${p.k.acc}/${p.k.oct}`), duration: e.vf + (e.dotted ? 'd' : ''), clef: 'bass', auto_stem: true });
           parts.forEach((p, i) => { const id = p.k.letter + p.k.oct; if (p.k.acc !== (accState[id] || '')) { sn.addModifier(new VF.Accidental(p.k.acc || 'n'), i); accState[id] = p.k.acc; } });
@@ -299,6 +302,12 @@
         ctx.setFont('Arial', 12, 'bold');
         ctx.setFillStyle('#2563eb');
         ctx.fillText(review.target.text, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - 18);
+      }
+      // Step mode: over the bar being played, the degree each beat has to be.
+      if (review && review.hints) {
+        ctx.setFont('Arial', 13, 'bold');
+        ctx.setFillStyle('#2563eb');
+        for (const h of review.hints) if (h.measure === m) ctx.fillText(h.text, sx(h.pos) + 1, top - (chart ? CHART_CHORD_ABOVE : 34) - 18);
       }
       ctx.restore();
 
