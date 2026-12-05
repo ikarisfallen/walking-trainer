@@ -393,6 +393,5 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* Step mode toggle under the drill's rules. */
 /* The tempo picker and the Answer speed link, under the Step mode switch. */
 .under-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; max-width: 100%; }
-.step-toggle { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .9rem; max-width: 100%; }
 
 .step-warn { margin: 6px 0 0; padding: 6px 10px; border-left: 4px solid #d97706; background: #fef3c7; color: #78350f; border-radius: 4px; font-size: .9rem; }
