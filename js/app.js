@@ -68,6 +68,7 @@
   let run = null;
   let takes = [];
   let lastTake = null;
+  let lastStep = null; // the last finished step-mode line, kept so it can be played again: { pat, step: { notes }, input }
 
   /* ---------------- settings UI ---------------- */
 
@@ -278,6 +279,7 @@
     $('btn-save-audio').onclick = saveAudio;
     $('btn-latency-take').onclick = latencyFromTake;
     $('step-back').onclick = stepBack;
+    $('step-again').onclick = stepReplay;
     $('step-mode').onchange = () => { stop(); settings.stepMode = $('step-mode').checked; changed(false); };
     $('judge-timing').onchange = () => { settings.judgeTiming = $('judge-timing').checked; changed(false); if (lastTake && review) { review.noLane = !settings.judgeTiming; draw(); showReport(lastTake); } };
     // Controls and buttons that only matter when timing is judged.
@@ -469,6 +471,7 @@
     $('btn-listen').classList.toggle('active', !!run && run.mode === 'listen');
     $('btn-record').classList.toggle('active', !!run && (run.mode === 'record' || run.mode === 'calibrate' || run.mode === 'step'));
     $('step-back').classList.toggle('hidden', !(run && run.mode === 'step'));
+    $('step-again').classList.toggle('hidden', !(lastStep && lastStep.pat === pattern && !run));
   }
 
   /* ---------------- pattern ---------------- */
@@ -485,7 +488,7 @@
     }
     review = null;
     takes = [];
-    lastTake = null;
+    lastTake = null; lastStep = null; setButtons();
     $('take-bar').classList.add('hidden');
     setStatus('Press Listen (L) to hear the changes, or Start (R) and walk through them.');
     const head = $('song-head');
@@ -942,6 +945,7 @@
   // No tempo. The cursor waits on a beat until a note that fits that beat's rule is played, then moves on.
   function stepBegin() {
     const c = RP.audio.getCtx();
+    lastStep = null;
     run = { mode: 'step', audio: RP.audio.startRun(false), pat: pattern, input: settings.input, played: [], step: { notes: [], wrong: 0, chord: null, since: null, tries: 0, redo: false } };
     review = { notes: {}, extras: [], noLane: true, pitch: {}, sharp: /^(G|D|A|E|B|F♯|F#|C♯|C#)(?![♭b])/.test(currentSong().key || '') };
     $('walk-report').innerHTML = '';
@@ -1101,7 +1105,17 @@
     if (review) { review.target = null; review.hints = null; }
     draw();
     setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Playing it back; press Start for another go.`);
+    lastStep = { pat: r.pat, step: { notes: st.notes.slice() }, input: r.input };
     stepPlayback(r);
+  }
+
+  // Play the finished step-mode line once more. The first playback's sound was let go when it ended, so this one
+  // gets a run of its own.
+  function stepReplay() {
+    if (run || !lastStep || lastStep.pat !== pattern) return;
+    RP.audio.getCtx(); // resume audio while still inside the click
+    setStatus('Playing it back again.');
+    stepPlayback(Object.assign({}, lastStep, { audio: RP.audio.startRun(false) }));
   }
 
   /* ---------------- transport ---------------- */

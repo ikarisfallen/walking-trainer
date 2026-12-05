@@ -65,6 +65,9 @@ latency calibration, note detection and timing report.
   the third of G7 counts against G7 even though Dm7 is sounding. Not timed: the first note of a run, a note taken
   back, a box set to *(any)*, anything over 20 seconds. The page shows averages by kind of answer, by kind of
   chord, and one root-by-answer table per chord quality. Totals are kept in this browser (`walking-trainer:answers`).
+- **Play it again.** When a step-mode line is finished it is played once with its chords. A **▶ Play it again**
+  button then appears under the step-mode switch and plays it as often as you like, until you start another go or
+  make a new pattern.
 - **Numbers over the bar.** In step mode the bar being played shows, in blue over each beat, the degree that beat
   has to be (1 3 5 7) wherever its box names one degree; the 🎯 note over the next chord is as before.
 - **How notes are written.** Each note is spelled to fit the chord it is played over, counting letters from the
