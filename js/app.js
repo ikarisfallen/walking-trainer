@@ -21,7 +21,7 @@
   const TYPE_LOW = 29, TYPE_HIGH = 53; // typed notes sound between F1 and F3
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
+    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, autoNext: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
     micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, leadVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
@@ -221,6 +221,7 @@
     $('listen-tone').querySelectorAll('button').forEach((b) => {
       b.onclick = () => { settings.listenTone = b.dataset.v; changed(false); };
     });
+    $('auto-next').onchange = () => { settings.autoNext = $('auto-next').checked; changed(false); };
     $('rec-new-song').onchange = () => { settings.recNewSong = $('rec-new-song').checked; changed(false); };
     $('rec-new-rhythm').onchange = () => { settings.recNewRhythm = $('rec-new-rhythm').checked; changed(false); };
     $('swing').onchange = () => { settings.swing = +$('swing').value; changed(false); drawProgress(); };
@@ -421,6 +422,7 @@
     $('click-vol').value = settings.clickVol;
     $('click-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.clickMode));
     $('listen-tone').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.listenTone));
+    $('auto-next').checked = !!settings.autoNext;
     $('rec-new-song').checked = settings.recNewSong;
     $('rec-new-rhythm').checked = settings.recNewRhythm;
     $('rec-new-song-label').classList.toggle('hidden', !songMode);
@@ -466,7 +468,28 @@
     $('status').classList.toggle('error', !!isError);
   }
 
+  // Keep the screen on while something is running (a take, step mode, Listen or a playback), so a phone does not
+  // dim or lock in the middle of a line. The browser drops the lock whenever the page is hidden, so it is asked for
+  // again when the page comes back. Needs https or localhost; where it is refused, nothing else changes.
+  let wakeLock = null, wakeWanted = false;
+  function keepAwake(on) {
+    wakeWanted = on;
+    if (!('wakeLock' in navigator)) return;
+    if (on && !wakeLock && document.visibilityState === 'visible') {
+      navigator.wakeLock.request('screen').then((lock) => {
+        if (!wakeWanted) { lock.release().catch(() => {}); return; }
+        wakeLock = lock;
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+      }).catch(() => {});
+    } else if (!on && wakeLock) {
+      const lock = wakeLock; wakeLock = null;
+      lock.release().catch(() => {});
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wakeWanted) keepAwake(true); });
+
   function setButtons() {
+    keepAwake(!!run);
     $('btn-stop').disabled = !run;
     $('btn-listen').classList.toggle('active', !!run && run.mode === 'listen');
     $('btn-record').classList.toggle('active', !!run && (run.mode === 'record' || run.mode === 'calibrate' || run.mode === 'step'));
@@ -1002,7 +1025,9 @@
   // Step mode, once every note has been entered: play the whole line back once at the tempo that is set. Each chord
   // is a piano stab where it starts, the notes are quarter notes on the Lead voice, and a vertical line moves along
   // the score with the note that is sounding. It is a run of its own (mode 'echo'), so Stop and Esc end it.
-  function stepPlayback(r) {
+  // auto: this is the playback that follows a finished line (not Play it again), so with Auto ticked the next
+  // exercise starts when it ends, exactly as if Start had been pressed.
+  function stepPlayback(r, auto) {
     const st = r.step, evs = stepEvents(r.pat), n = Math.min(evs.length, st.notes.length);
     const c = RP.audio.getCtx(), beat = 60 / (settings.tempo || 80), t0 = c.currentTime + 0.5;
     const newChord = (k) => k === 0 || chordAt(r.pat, evs[k]) !== chordAt(r.pat, evs[k - 1]);
@@ -1023,7 +1048,7 @@
     const frame = () => {
       if (run !== me) { cur.classList.remove('line'); return; } // stopped, or something else was started
       const pos = (c.currentTime - (c.outputLatency || 0) - t0) / beat;
-      if (pos >= n + 1.2) { run = null; me.audio.stop(); cur.classList.remove('line'); clearOverlay(); setButtons(); return; }
+      if (pos >= n + 1.2) { run = null; me.audio.stop(); cur.classList.remove('line'); clearOverlay(); setButtons(); if (auto && settings.autoNext && settings.stepMode) record(false); return; }
       const k = Math.min(n - 1, Math.floor(pos));
       if (k >= 0) {
         const g = geom[evs[k].index], g2 = k + 1 < n ? geom[evs[k + 1].index] : null;
@@ -1094,7 +1119,7 @@
     draw();
     setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Playing it back; press Start for another go.`);
     lastStep = { pat: r.pat, step: { notes: st.notes.slice() }, input: r.input };
-    stepPlayback(r);
+    stepPlayback(r, true);
   }
 
   // Play the finished step-mode line once more. The first playback's sound was let go when it ended, so this one
