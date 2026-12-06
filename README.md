@@ -7,7 +7,13 @@ latency calibration, note detection and timing report.
 
 ## What is different from Rhythm Practice
 
-- The written exercise is always a quarter note on every beat. The rhythm generator's options are hidden.
+- **Notes per bar** (4, 2 or 1, beside the drill picker) sets what is written in every bar: a quarter note on
+  every beat, two half notes on beats 1 and 3, or one whole note on beat 1. Each note uses the drill box of the
+  beat it starts on, so with 2 only the boxes for Beat 1 and Beat 3 are used and with 1 only Beat 1. Where a bar
+  has two chords, each chord's note uses the Beat 1 box. The "2 beats back" rules measure from the last note
+  that started at least two beats earlier, which with half and whole notes is the note before. A 3/4 tune gets
+  one dotted half per bar for both 2 and 1.
+- The written exercise is otherwise fixed. The rhythm generator's options are hidden.
 - **Drill** (next to the song picker) chooses what is judged. A drill is four rules, one for each beat of the bar,
   shown in four boxes under the picker. Each box can be:
   - `1 3 5 7 2 4 6`: that degree of the chord sounding on the beat (the chord's own third, fifth and seventh where

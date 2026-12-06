@@ -196,6 +196,9 @@
       b.slot = lastOfChord ? short[(b.measure - beats[0].measure) % short.length] : Math.min(b.inChord, 2);
     });
     beats.forEach((b) => { b.bar = b.measure - beats[0].measure; }); // which bar of the exercise, from 0
+    // The note the "two beats back" rules measure from: the last one that started at least two beats earlier.
+    // With a quarter note on every beat that is two notes back; with half or whole notes it is the note before.
+    beats.forEach((b, i) => { b.back = -1; for (let j = i - 1; j >= 0; j--) if (beats[j].start <= b.start - 2 * beat + 1e-6) { b.back = j; break; } });
     // The target of each beat: the next beat that starts a chord or a bar. -1 when the exercise ends first.
     let t = -1;
     for (let i = beats.length - 1; i >= 0; i--) { beats[i].target = t; if (i === 0 || beats[i].change || beats[i].measure !== beats[i - 1].measure) t = i; }
@@ -386,7 +389,7 @@
         out.push({ b, ok, why: b.midi === null ? 'not heard' : tb.midi === null ? 'the target was not heard' : ok ? rel : `${rel}, not ${WANT[rule]} it`.replace(', it', ' it') });
       } else if (isDir(rule)) {
         if (b.midi === null) { out.push({ b, ok: false, why: 'not heard' }); return; }
-        const r = directional(rule, b, b.midi, prev ? prev.midi : null, i > 1 ? beats[i - 2].midi : null, b.label);
+        const r = directional(rule, b, b.midi, prev ? prev.midi : null, b.back >= 0 ? beats[b.back].midi : null, b.label);
         if (r.free) return;
         out.push({ b, ok: r.ok, why: r.why });
       } else if (rule === 'betw') {
@@ -411,7 +414,7 @@
         const ok = b.deg !== null && degreeSemis(+rule, b.tones).includes(b.deg);
         out.push({ b, ok, why: b.midi === null ? 'not heard' : ok ? `${b.label}, the ${ORD[rule]}` : `${b.label} is not the ${ORD[rule]}` });
       }
-      if (out.length > n0 && !out[n0].ok) out[n0].want = wanted(rule, b, prev, next, b.target >= 0 ? beats[b.target] : null, i > 1 ? beats[i - 2] : null);
+      if (out.length > n0 && !out[n0].ok) out[n0].want = wanted(rule, b, prev, next, b.target >= 0 ? beats[b.target] : null, isDir(rule) ? (b.back >= 0 ? beats[b.back] : null) : i > 1 ? beats[i - 2] : null);
     });
     return out;
   }
@@ -481,7 +484,7 @@
       if (j < 0) { out.ok = true; out.judged = mine.length > 0; out.why = 'the exercise ends before another chord, so there is nothing to aim at'; return out; }
       const tb = beats[j], tr = ruleOf(rules, tb);
       let found = false;
-      for (let T = Math.max(LOWEST, midi - 6); T <= midi + 6 && !found; T++) found = fits(tb, T, tr, j === i + 1 ? midi : null, j === i + 1 ? (prev ? prev.midi : null) : j === i + 2 ? midi : null) && misses(j, T, i + 1) === undefined;
+      for (let T = Math.max(LOWEST, midi - 6); T <= midi + 6 && !found; T++) found = fits(tb, T, tr, j === i + 1 ? midi : null, isDir(tr) ? (tb.back >= 0 && tb.back <= i ? all[tb.back] : null) : j === i + 1 ? (prev ? prev.midi : null) : j === i + 2 ? midi : null) && misses(j, T, i + 1) === undefined;
       if (!found) {
         out.why = aimed(j, i).length ? `${name} and the approach before it do not share a target that fits the next chord` : `${name} is not ${WANT[rule]} any note that fits the first beat of the next chord`.replace(', any', ' any');
         return out;
@@ -490,14 +493,14 @@
       return out;
     }
     if (isLead(rule)) {
-      if (next && !leadsTo(rule, midi).some((t) => [t - 12, t, t + 12].some((u) => u >= LOWEST && fits(next, u, ruleOf(rules, next), midi, prev ? prev.midi : null)))) {
+      if (next && !leadsTo(rule, midi).some((t) => [t - 12, t, t + 12].some((u) => u >= LOWEST && fits(next, u, ruleOf(rules, next), midi, isDir(ruleOf(rules, next)) ? (next.back >= 0 ? all[next.back] : null) : prev ? prev.midi : null)))) {
         out.why = `${name} is not a half step ${rule === 'above' ? 'above' : rule === 'below' ? 'below' : 'from'} any note that fits the next beat`;
         return out;
       }
       out.ok = true; out.why = next ? 'now land a half step away' : 'the last note';
       return out;
     }
-    if (isDir(rule)) { const r = directional(rule, b, midi, prev ? prev.midi : null, i > 1 ? played[i - 2] : null, name); out.ok = r.ok; out.why = r.why; if (r.free && !isLead(lead) && !mine.length) out.judged = false; return out; }
+    if (isDir(rule)) { const r = directional(rule, b, midi, prev ? prev.midi : null, b.back >= 0 ? played[b.back] : null, name); out.ok = r.ok; out.why = r.why; if (r.free && !isLead(lead) && !mine.length) out.judged = false; return out; }
     if (rule === 'd10' && b.known) {
       // The root, and the chord's third a tenth above it (15 semitones over a minor third, 16 over a major one).
       const rootOk = mod(midi - b.root, 12) === 0, tenths = degreeSemis(3, b.tones).map((t) => 12 + t);

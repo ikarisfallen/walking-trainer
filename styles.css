@@ -333,6 +333,8 @@ main { min-width: 0; }
 .rule-bar-head { grid-column: 1 / -1; font-size: .78rem; font-weight: 700; color: var(--text); margin-top: 2px; }
 .rule-row:not(.two) .rule-bar-head, .rule-row:not(.two) .bar2, .rule-row:not(.four) .bar34 { display: none; }
 .drill-bars { flex: 0 0 auto; }
+.per-box { font-size: .82rem; white-space: nowrap; }
+.per-box .seg button { padding: 4px 10px; font-size: .82rem; }
 .drill-bars button { padding: 4px 10px; font-size: .82rem; }
 .drill-save { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .drill-save input { flex: 1 1 160px; min-width: 0; }

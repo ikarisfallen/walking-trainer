@@ -57,9 +57,15 @@
   const settings = load();
   // Walking is always over a song's changes, with the pitch of every note heard.
   settings.source = 'song'; settings.checkPitch = true; settings.countDots = false;
-  // The written exercise is fixed: a quarter note on every beat. What is judged is which notes you choose.
-  const WALK = { durations: { w: false, h: false, q: true, 8: false, 16: false }, dotted: false, triplets: false, syncopation: false, restPct: 0, phrase: 'loop' }; // 'loop' is the one phrase shape that never ties over a barline
-  const walkSettings = () => Object.assign({}, settings, WALK);
+  // The written exercise is the same in every bar: a quarter note on every beat, two half notes, or one whole note
+  // (settings.notesPer: 4, 2 or 1). What is judged is which notes you choose. A 3/4 bar has no two equal notes, so
+  // there both 2 and 1 give one dotted half.
+  const WALK = { dotted: false, triplets: false, syncopation: false, restPct: 0, phrase: 'loop' }; // 'loop' is the one phrase shape that never ties over a barline
+  const notesPer = () => ([1, 2].includes(settings.notesPer) ? settings.notesPer : 4);
+  const walkSettings = (meter) => {
+    const n = notesPer(), three = meter && meter !== '4/4';
+    return Object.assign({}, settings, WALK, { durations: { w: n === 1 && !three, h: n === 2 || (n === 1 && three), q: n === 4, 8: false, 16: false }, dotted: n < 4 && !!three });
+  };
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) { /* private mode */ } };
 
   let pattern = null;
@@ -197,6 +203,9 @@
       changed(true);
     };
     $('max-roots').onchange = () => { settings.maxRoots = +$('max-roots').value; changed(true); };
+
+    // Notes per bar: applies to every bar, and writes a new exercise.
+    $('per-seg').querySelectorAll('button').forEach((b) => { b.onclick = () => { if (+b.dataset.v === notesPer()) return; settings.notesPer = +b.dataset.v; changed(true); }; });
 
     // Tempo: a few presets, or Custom, which unlocks the number box.
     $('tempo-seg').querySelectorAll('button').forEach((b) => {
@@ -420,6 +429,7 @@
       .map((v) => `<option value="${v}">${v === 'all' ? 'Whole form' : v}</option>`).join('');
     $('measures').value = songMode ? String(settings.songBars || 'all') : String(settings.measures);
     $('max-roots').value = String(settings.maxRoots);
+    $('per-seg').querySelectorAll('button').forEach((b) => b.classList.toggle('active', +b.dataset.v === notesPer()));
     const custom = settings.tempoCustom || !TEMPOS.includes(settings.tempo);
     $('tempo-seg').querySelectorAll('button').forEach((b) =>
       b.classList.toggle('active', custom ? b.dataset.v === 'custom' : +b.dataset.v === settings.tempo));
@@ -513,7 +523,7 @@
     const songMode = settings.source === 'song' && SONGS.length > 0;
     try {
       excerpt = songMode ? songExcerpt(currentSong()) : null;
-      pattern = songMode ? RP.rhythm.generateFromSong(excerpt.song, walkSettings()) : RP.rhythm.generate(walkSettings());
+      pattern = songMode ? RP.rhythm.generateFromSong(excerpt.song, walkSettings(excerpt.song.meter)) : RP.rhythm.generate(walkSettings());
     } catch (err) {
       setStatus(err.message, true);
       return;
@@ -1428,7 +1438,7 @@
   /* ---------------- progress log ---------------- */
 
   // Takes are comparable when the feel and the kind of rhythm match.
-  const noteValues = () => ['w', 'h', 'q', '8', '16'].filter((k) => settings.durations[k]).join(' ');
+  const noteValues = () => (notesPer() === 4 ? ['w', 'h', 'q', '8', '16'].filter((k) => settings.durations[k]).join(' ') : notesPer() === 2 ? 'h' : 'w');
   const setupKey = () => [settings.swing, noteValues(), settings.restPct, !!settings.dotted, !!settings.syncopation, !!settings.triplets].join('|');
 
   function logTake(rep, pat) {

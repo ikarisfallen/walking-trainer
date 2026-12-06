@@ -419,5 +419,21 @@ check('walk down: D then C then B', [step(one, 'D3 F3', 'D4', WD), step(one, 'D3
 check('walk down: after D, B cannot be the next approach note', step(one, 'D3 F3 D4', 'B3', WD), false);
 check('at the end of the exercise there is nothing to aim at', step(one, 'D3 F3 C4 Bb3  B3 D3', 'Eb3', OU), true);
 
+console.log('-- notes per bar: half notes and whole notes');
+// The same bars with only the notes that start on beats 1 and 3 (every = 8 units), or on beat 1 (16).
+const thin = (pat, every) => ({ meter: pat.meter, chords: pat.chords, events: pat.events.filter((e) => e.pos % every === 0).map((e, i) => Object.assign({}, e, { index: i, units: every })) });
+const halves = thin(allC, 8), wholes = thin(allC, 16);
+check('half notes use the boxes for beats 1 and 3', W.analyse(halves, take('C3 E3 G3 B3 G3 E3 C3 G2 B2 C3'), { rules: ['1', '5', '3', '7'] }).beats.slice(0, 4).map((b) => b.slot), [0, 2, 0, 2]);
+check('whole notes use the box for beat 1', W.analyse(wholes, take('C3 E3 G3 B3 C3'), { rules: ['1', '5', '3', '7'] }).beats.map((b) => b.slot), [0, 0, 0, 0, 0]);
+check('half notes, root then third: scored on both', score(halves, 'C3 E3 C3 E3 C3 G3 C3 E3 C3 E3', ['1', '5', '3', '7']), '9/10');
+const hs = (pat, before, note) => W.stepCheck(pat, before.split(' ').filter(Boolean).map(midi), midi(note), UD.rules).ok;
+check('half notes, drill 12: each note is measured from the note before (two beats back)', [hs(halves, 'C3', 'E3'), hs(halves, 'C3', 'B2'), hs(halves, 'C3 E3', 'G3'), hs(halves, 'C3 E3', 'C3')], [true, false, true, false]);
+check('half notes, drill 12: bar 3 turns down', [hs(halves, 'C3 E3 G3 B3', 'G3'), hs(halves, 'C3 E3 G3 B3', 'C4')], [true, false]);
+check('half notes, drill 12 as a take', (() => { const r = W.analyse(halves, take('C3 E3 G3 B3 G3 E3 C3 G2 B2 C3'), { drill: 'updown' }); return `${r.drill.ok}/${r.drill.total}`; })(), '10/10');
+check('whole notes, drill 12: up for two bars, down for two, up again', [hs(wholes, 'C3', 'E3'), hs(wholes, 'C3 E3', 'C3'), hs(wholes, 'C3 E3 C3', 'G2'), hs(wholes, 'C3 E3 C3 G2', 'B2'), hs(wholes, 'C3 E3', 'G3')], [true, true, true, true, false]);
+const twoHalves = thin(twoPerBar, 8);
+check('half notes with two chords in the bar: each chord uses box 1', W.analyse(twoHalves, take('D3 Db3 F3 B2 F2 B3'), { rules: ['3', '1', '5', '7'] }).beats.map((b) => b.slot), [0, 0, 0, 0, 0, 0]);
+check('and is scored against it', score(twoHalves, 'D3 Db3 F3 B2 F2 B3', ['3', '1', '5', '7']), '6/6');
+
 console.log(bad ? `${bad} problem(s)` : 'all walking checks passed');
 process.exit(bad ? 1 : 0);
