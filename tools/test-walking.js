@@ -271,8 +271,13 @@ console.log('-- the degree numbers shown over the bar being played');
 const hints = (i, rules) => W.barHints(one, i, rules).map((h) => h.text).join(' ');
 check('1 3 5 7 over the first bar', hints(0, ['1', '3', '5', '7']), '1 3 5 7');
 check('still the first bar on its last beat', W.barHints(one, 3, ['1', '3', '5', '7']).length, 4);
-check('only the boxes that name a degree', hints(4, ['3', 'any', '7', 'above']), '3 7');
-check('none when no box names a degree', hints(0, ['tone', 'any', 'tone', 'chrom']), '');
+check('a mark for the other rules, ? for (any)', hints(4, ['3', 'any', '7', 'above']), '3 ? 7 ½↘️');
+check('chord tone and half step into next', hints(0, ['tonen', 'any', 'triadn', 'chrom']), '◾ ? 🔺 ½➡️');
+check('the target rules', hints(0, ['tu1', 'td1', 'tu2', 'td2']), '🔼 🔽 ⏫ ⏬');
+check('half steps and either side', hints(0, ['tca', 'tcb', 'tch', 'ts1']), '½🔼 ½🔽 ½↕️ ↕️');
+check('nearest and between', hints(0, ['near', 'nearc', 'betw', 'ts2']), '🧲🔺 🧲◾ ↔️◾ 2↕️');
+check('every rule but (any) and the degrees has its own mark', (() => { const m = W.RULES.map((r) => r[0]).filter((c) => c !== 'any' && !/^[1-7]$/.test(c)).map((c) => W.HINT[c]); return m.every(Boolean) && new Set(m).size === m.length; })(), true);
+check('? on every beat when every box is (any)', hints(0, ['any', 'any', 'any', 'any']), '? ? ? ?');
 
 console.log('-- chord tone between the last two notes');
 const BW = ['any', 'any', 'betw', 'any'];

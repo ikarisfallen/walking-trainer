@@ -308,7 +308,7 @@ main { min-width: 0; }
   main > .stage { margin-right: calc(-1 * clamp(16px, 3vw, 32px)); }
   main > .stage .paper-wrap, main > .stage .paper { border-radius: 0; }
   main > .stage .paper { border-left: 0; border-right: 0; box-shadow: none; }
-  main > .stage .typed-pad { margin-right: clamp(16px, 3vw, 32px); }
+  main > .stage .typed-pad { margin-right: clamp(16px, 3vw, 32px); width: auto; }
 }
 /* One column: a long drill name must shrink its picker, not push it past the window's edge. */
 @media (max-width: 1199px) {

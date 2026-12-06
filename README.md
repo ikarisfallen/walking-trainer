@@ -70,6 +70,11 @@ latency calibration, note detection and timing report.
   make a new pattern.
 - **Numbers over the bar.** In step mode the bar being played shows, in blue over each beat, the degree that beat
   has to be (1 3 5 7) wherever its box names one degree; the 🎯 note over the next chord is as before.
+- **Marks for the other rules.** A box set to (any) shows **?**. Every other rule has its own mark, shown the same way and in front of its name in
+  the dropdowns: ◾ chord tone, 🔺 triad, 🧲🔺 nearest triad, 🧲◾ nearest chord tone, ↔️◾ chord tone between the last
+  two notes; ½➡️ half step into the next note, ½↘️ from above it, ½↗️ from below it; and for the target rules an
+  arrow for where the note sits against the 🎯: 🔼 a scale step above, 🔽 below, ⏫ two above, ⏬ two below, ↕️ a
+  step either side, 2↕️ two steps either side, with ½ in front for a half step (½🔼 ½🔽 ½↕️).
 - **How notes are written.** Each note is spelled to fit the chord it is played over, counting letters from the
   chord's root as the symbol spells it: E♭ G B♭ D♭ over E♭7, D♯ and F♯ over B7, C♭ as the third of A♭m7. Where
   that would need a double sharp or double flat, the plain name is used. When the pitch reader is unsure which

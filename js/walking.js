@@ -30,6 +30,15 @@
   const TARGET = { tu1: ['u1'], td1: ['d1'], tu2: ['u2'], td2: ['d2'], tca: ['ca'], tcb: ['cb'], tch: ['ca', 'cb'], ts1: ['u1', 'd1'], ts2: ['u2', 'd2'] };
   const isTarget = (r) => Object.prototype.hasOwnProperty.call(TARGET, r);
   const WANT = { tu1: 'a scale step above', td1: 'a scale step below', tu2: 'two scale steps above', td2: 'two scale steps below', tca: 'a half step above', tcb: 'a half step below', tch: 'a half step above or below', ts1: 'a scale step above or below', ts2: 'two scale steps above or below' };
+  // Step mode: the short mark written in blue over a beat for each rule (the degree rules show their number).
+  // An arrow shows where the note sits against what it is measured from: 🔼 above the 🎯 target, 🔽 below it,
+  // doubled for two steps, ↕️ for either side; ½ in front means a half step instead of a scale step. The three
+  // rules measured from the very next note use slanted arrows: ↘️ come down into it, ↗️ come up into it.
+  const HINT = {
+    tonen: '◾', triadn: '🔺', near: '🧲🔺', nearc: '🧲◾', betw: '↔️◾',
+    chrom: '½➡️', above: '½↘️', below: '½↗️',
+    tu1: '🔼', td1: '🔽', tu2: '⏫', td2: '⏬', tca: '½🔼', tcb: '½🔽', tch: '½↕️', ts1: '↕️', ts2: '2↕️',
+  };
   const ANY = ['any', 'any', 'any', 'any'];
   // Built-in drills. `special` drills are judged a whole bar at a time, so the four rules do not describe them.
   const DRILLS = [
@@ -543,13 +552,15 @@
     return { rule, place: i === 0 || b.change ? 'on' : 'in', at: b.index };
   }
 
-  // Step mode: the degree each beat of the current bar (the bar beat i is in) has to be, for the beats whose rule
-  // names one degree of the chord. Returns [{ index (of the event), text: '1' | '3' | ... }].
+  // Step mode: what each beat of the current bar (the bar beat i is in) has to be: the degree number where the
+  // rule names one degree of the chord, the rule's mark from HINT otherwise, and ? where the box is (any).
+  // Returns [{ index (of the event), text: '1' | '3' | '🔼' | ... }].
   function barHints(pattern, i, rules) {
     rules = cleanRules(rules);
     const beats = beatsOf(pattern, [], shortBoxes(rules)), cur = beats[Math.max(0, i)];
     if (!cur) return [];
-    return beats.filter((b) => b.measure === cur.measure && b.known && /^[1-7]$/.test(ruleOf(rules, b))).map((b) => ({ index: b.index, text: ruleOf(rules, b) }));
+    const mark = (r) => (/^[1-7]$/.test(r) ? r : r === 'any' ? '?' : HINT[r] || '');
+    return beats.filter((b) => b.measure === cur.measure && b.known && mark(ruleOf(rules, b))).map((b) => ({ index: b.index, text: mark(ruleOf(rules, b)) }));
   }
 
   // Step mode: when the beat that is waiting has the "between" rule, the note it wants, worked out from the notes
@@ -577,5 +588,5 @@
     return { index: b.index, midi: r.want, mode: r.mode, count: r.count || 0, last: evs[i - 1].index, side };
   }
 
-  RP.walking = { scalesOf, spell, answerInfo, barHints, stepWant, DRILLS, RULES, analyse, describe, cleanRules, barsIn, codes, shortBoxes, degreeName, degreeSemis, stepCheck, isTarget, isLead, upcomingTarget };
+  RP.walking = { HINT, scalesOf, spell, answerInfo, barHints, stepWant, DRILLS, RULES, analyse, describe, cleanRules, barsIn, codes, shortBoxes, degreeName, degreeSemis, stepCheck, isTarget, isLead, upcomingTarget };
 })(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

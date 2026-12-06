@@ -114,7 +114,7 @@
       }
       let group = null;
       RP.walking.RULES.forEach(([v, t, g]) => {
-        const o = document.createElement('option'); o.value = v; o.textContent = t;
+        const o = document.createElement('option'); o.value = v; o.textContent = RP.walking.HINT[v] ? `${RP.walking.HINT[v]}  ${t}` : t; // the mark step mode writes over the beat
         if (!g) { sel.append(o); return; }
         if (!group || group.label !== g) { group = document.createElement('optgroup'); group.label = g; sel.append(group); }
         group.append(o);
@@ -983,7 +983,7 @@
       .filter((h) => !(review.target && review.target.measure === h.measure && review.target.pos === h.pos));
     // The "between" rule: over the beat that is waiting, say which case it is (not the note itself).
     const bw = RP.walking.stepWant(run.pat, run.step.notes, settings.rules);
-    if (bw) { const be = run.pat.events[bw.index]; review.hints.push({ measure: be.measure, pos: be.pos, text: bw.mode !== 'between' ? `none between: nearest ${bw.side === 'either' ? 'above or below' : bw.side}` : bw.count > 1 ? `between (any of ${bw.count})` : 'between' }); }
+    if (bw) { const be = run.pat.events[bw.index]; review.hints = review.hints.filter((h) => !(h.measure === be.measure && h.pos === be.pos)); review.hints.push({ measure: be.measure, pos: be.pos, text: bw.mode !== 'between' ? `none between: nearest ${bw.side === 'either' ? 'above or below' : bw.side}` : bw.count > 1 ? `between (any of ${bw.count})` : 'between' }); }
     stepPaintSoon();
     const st = run.step, e = stepEvents(run.pat)[st.notes.length];
     if (!e) return;
