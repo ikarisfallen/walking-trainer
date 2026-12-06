@@ -162,10 +162,11 @@
           let k = sp(pit.midi), w = has ? sp(pit.want) : null;
           // Two notes a half step apart can land on the same line (D♭ and D). Spell the one with the accidental the other way.
           if (w && w.letter === k.letter && w.oct === k.oct) { if (k.acc) k = sp(pit.midi, true); else w = sp(pit.want, true); if (w.letter === k.letter && w.oct === k.oct) { if (k.acc) k = pitchKey(pit.midi, k.acc === 'b'); else w = pitchKey(pit.want, w.acc === 'b'); } }
-          const parts = [{ k, mine: true, midi: pit.midi }].concat(w ? [{ k: w, mine: false, midi: pit.want }] : []).sort((p, q) => p.midi - q.midi); // VexFlow wants low to high
+          const up = pit.upper !== null && pit.upper !== undefined ? [{ k: sp(pit.upper), mine: true, top: true, midi: pit.upper }] : []; // the top note of a double stop
+          const parts = [{ k, mine: true, midi: pit.midi }].concat(w ? [{ k: w, mine: false, midi: pit.want }] : [], up).sort((p, q) => p.midi - q.midi); // VexFlow wants low to high
           sn = new VF.StaveNote({ keys: parts.map((p) => `${p.k.letter}${p.k.acc}/${p.k.oct}`), duration: e.vf + (e.dotted ? 'd' : ''), clef: 'bass', auto_stem: true });
           parts.forEach((p, i) => { const id = p.k.letter + p.k.oct; if (p.k.acc !== (accState[id] || '')) { sn.addModifier(new VF.Accidental(p.k.acc || 'n'), i); accState[id] = p.k.acc; } });
-          if (pit.text) sn.addModifier(new VF.Annotation(pit.text).setFont('Arial', 10, '').setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), parts.findIndex((p) => p.mine)); // the degree is of the note played
+          if (pit.text) sn.addModifier(new VF.Annotation(pit.text).setFont('Arial', 10, '').setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), parts.findIndex((p) => p.mine && !p.top)); // the degree is of the note played
           if (w) sn.wantKey = parts.findIndex((p) => !p.mine);
         } else {
           sn = new VF.StaveNote({

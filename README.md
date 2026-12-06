@@ -75,11 +75,37 @@ latency calibration, note detection and timing report.
   two notes; ½➡️ half step into the next note, ½↘️ from above it, ½↗️ from below it; and for the target rules an
   arrow for where the note sits against the 🎯: 🔼 a scale step above, 🔽 below, ⏫ two above, ⏬ two below, ↕️ a
   step either side, 2↕️ two steps either side, with ½ in front for a half step (½🔼 ½🔽 ½↕️).
+- **Double stops.** The rule *root + 3rd a 10th above* (group *Double stops*, mark **1+10**) asks for two notes
+  plucked together: the root, and the chord's third a tenth above it (a minor tenth over a minor chord, a major
+  tenth over a major or dominant one). In step mode with the microphone both notes are heard and both are drawn;
+  the low note has to be the root and the top note the right third. With typed notes or MIDI, give the low note
+  first and then the top one. A timed take reads one pitch per beat, so there the box is checked as the root only.
+  How it hears two notes: a single note has nothing between its own harmonics, and the top note of a tenth sits
+  between the low note's 2nd and 3rd (`tenthOver` in `js/analysis.js`). On these beats a note is reported about
+  0.4 s after it starts, not 0.2 s. Only tested on simulated plucks so far, not on a real bass.
+- **Up or down the line** (the last group in each dropdown). Eight rules for a line that keeps going one way,
+  with stable notes on beats 1 and 3 and movement between them.
+  - For the strong beats: *chord tone above the note 2 beats back* (■↑), *chord tone below* (■↓), *triad above*
+    (▲↑) and *triad below* (▲↓). Each is measured from the note two beats back, the last strong beat, not from
+    the note just before, so whatever is played in between does not matter. The note has to be in the chord and
+    higher (or lower) by anything up to an octave; the same note an octave away counts. The first note of the
+    exercise has nothing to be measured from, so any chord tone will do.
+  - For the beats between: *scale step up from the last note* (↑), *scale step down* (↓), *half step up* (½↑)
+    and *half step down* (½↓), measured from the note just before. A scale step is the next note that way in any
+    scale the chord fits.
+  - A chord-tone or triad line that runs out of room may turn round: when the next such note that way would be
+    below F1 or above F3, one the other way is accepted.
 - **How notes are written.** Each note is spelled to fit the chord it is played over, counting letters from the
   chord's root as the symbol spells it: E♭ G B♭ D♭ over E♭7, D♯ and F♯ over B7, C♭ as the third of A♭m7. Where
   that would need a double sharp or double flat, the plain name is used. When the pitch reader is unsure which
   octave a note was in (the same note an octave away scored nearly as well), or reads it outside F1 to F3, the
   note is placed in the octave nearest the last three notes.
+- **4 bars.** The third choice beside *1 bar* and *2 bars*: four rows of boxes that come round again through the
+  exercise. Switching to it starts Bars 3 and 4 as Bars 1 and 2 with every up and down swapped (above for below,
+  up for down, in the target and half-step rules too), so two bars that climb are followed by two that come back
+  down. Every box can still be changed. Drill **12 · Up two bars, down two bars** is built this way: a chord tone
+  above the last strong beat on beats 1 and 3 of bars 1 and 2, one below on beats 1 and 3 of bars 3 and 4, and
+  anything on beats 2 and 4. When it comes round, bar 5 beat 1 is still measured from beat 3 of bar 4.
 - **1 bar / 2 bars** (beside the drill picker) sets how long the drill is. With 2 bars there are two rows of boxes,
   Bar 1 and Bar 2, each with its own Beat 1 to 4. Bar 1's rules are used in the first bar of the exercise and every
   second bar after it, Bar 2's in the bars between. Switching to 2 bars starts Bar 2 as a copy of Bar 1; switching

@@ -279,6 +279,74 @@ check('nearest and between', hints(0, ['near', 'nearc', 'betw', 'ts2']), '🧲�
 check('every rule but (any) and the degrees has its own mark', (() => { const m = W.RULES.map((r) => r[0]).filter((c) => c !== 'any' && !/^[1-7]$/.test(c)).map((c) => W.HINT[c]); return m.every(Boolean) && new Set(m).size === m.length; })(), true);
 check('? on every beat when every box is (any)', hints(0, ['any', 'any', 'any', 'any']), '? ? ? ?');
 
+console.log('-- up or down the line');
+// Dm7 | G7. Strong beats are chord tones measured from the note two beats back; the beats between step from the note before.
+const UP = ['ctu', 'lsu', 'ctu', 'lhu'], DN = ['ctd', 'lsd', 'ctd', 'lhd'];
+const why = (before, note, rules) => W.stepCheck(one, before.split(' ').filter(Boolean).map(midi), midi(note), rules).why;
+check('the first note: any chord tone, nothing to measure from', [step(one, '', 'D3', UP), step(one, '', 'A3', UP), step(one, '', 'E3', UP)], [true, true, false]);
+check('beat 2, a scale step up from D: E, or E♭ (Dm7 as a iii chord); not F, not C', ['E3', 'Eb3', 'F3', 'C3', 'D3'].map((n) => step(one, 'D3', n, UP)), [true, true, false, false, false]);
+check('beat 3, a chord tone above beat 1 (D): F, A, C, the D an octave up', ['F3', 'A3', 'C4', 'D4'].map((n) => step(one, 'D3 E3', n, UP)), [true, true, true, true]);
+check('but not D again, C below, a non-chord tone, or more than an octave up', ['D3', 'C3', 'G3', 'F4'].map((n) => step(one, 'D3 E3', n, UP)), [false, false, false, false]);
+check('it is measured from two beats back, not from the note before', step(one, 'D3 Bb3', 'F3', ['ctu', 'any', 'ctu', 'any']), true);
+check('beat 4, a half step up: F♯ after F; not G, not E', ['Gb3', 'G3', 'E3'].map((n) => step(one, 'D3 E3 F3', n, UP)), [true, false, false]);
+check('over the bar line: a tone of G7 above the F two beats back', ['G3', 'B3', 'F4', 'D3', 'F3'].map((n) => step(one, 'D3 E3 F3 Gb3', n, UP)), [true, true, true, false, false]);
+check('what it says when the note is on the wrong side', why('D3 E3', 'C3', UP), '♭7 is below the note two beats back, not above it');
+check('and when it is the same note', why('D3 E3', 'D3', UP), '1 is the same note as two beats back, not one above it');
+check('going down: scale step down, then a chord tone below beat 1', [step(one, 'D4', 'C4', DN), step(one, 'D4 C4', 'A3', DN), step(one, 'D4 C4', 'D3', DN), step(one, 'D4 C4', 'F4', DN)], [true, true, true, false]);
+check('a half step down', [step(one, 'D4 C4 A3', 'Ab3', DN), step(one, 'D4 C4 A3', 'G3', DN)], [true, false]);
+check('triad above: the 7th does not count', [step(one, 'D3 E3', 'A3', ['tru', 'any', 'tru', 'any']), step(one, 'D3 E3', 'C4', ['tru', 'any', 'tru', 'any'])], [true, false]);
+check('triad below', [step(one, 'A3 G3', 'F3', ['trd', 'any', 'trd', 'any']), step(one, 'A3 G3', 'C3', ['trd', 'any', 'trd', 'any'])], [true, false]);
+// The top of the range is written F4. From F4 the next tone of Dm7 up is A4, out of range, so the line may turn.
+check('out of room at the top: turning round is accepted', [step(one, 'F4 G4', 'D4', UP), why('F4 G4', 'D4', UP)], [true, '1, a chord tone: no room left above, so the line turns']);
+check('with room left, turning is not', step(one, 'D4 E4', 'C4', UP), false);
+check('out of room at the bottom', step(one, 'F2 G2', 'A2', ['ctd', 'any', 'ctd', 'any']), true);
+check('a timed take: a clean line up', score(one, 'D3 E3 F3 Gb3  G3 A3 B3 C4', UP), '8/8');
+check('a timed take: beat 3 drops back, beat 4 skips', score(one, 'D3 E3 C3 E3  G3 A3 B3 C4', UP), '6/8');
+check('an approach note aims at a strong beat that has to be above', [step(one, 'D3 E3 F3', 'Gb3', ['ctu', 'any', 'ctu', 'tcb']), step(one, 'D3 E3 F3', 'Db3', ['ctu', 'any', 'ctu', 'tcb'])], [true, false]);
+check('their marks', hints(0, UP) + ' | ' + hints(0, DN), '■↑ ↑ ■↑ ½↑ | ■↓ ↓ ■↓ ½↓');
+check('flipping a bar swaps every up and down', W.flipRules(['ctu', 'lsu', 'tru', 'lhu', 'tu1', 'tcb', 'above', '3']), ['ctd', 'lsd', 'trd', 'lhd', 'td1', 'tca', 'below', '3']);
+
+console.log('-- four-bar drills');
+const FOUR = UP.concat(UP, DN, DN), five = barsPattern([[[0, DM]], [[0, G7]], [[0, CM]], [[0, A7]], [[0, DM]]]);
+check('sixteen rules and an entry per bar for short chords', [W.barsIn(W.cleanRules(FOUR)), W.cleanRules(FOUR).length, W.codes(W.cleanRules(FOUR)).length, W.shortBoxes(W.cleanRules(FOUR))], [4, 20, 16, [3, 3, 3, 3]]);
+const marksAt = (i) => W.barHints(five, i, FOUR).map((h) => h.text).join(' ');
+check('bars 1 and 2 go up', [marksAt(0), marksAt(4)], ['■↑ ↑ ■↑ ½↑', '■↑ ↑ ■↑ ½↑']);
+check('bars 3 and 4 come down', [marksAt(8), marksAt(12)], ['■↓ ↓ ■↓ ½↓', '■↓ ↓ ■↓ ½↓']);
+check('bar 5 starts the four again', marksAt(16), '■↑ ↑ ■↑ ½↑');
+check('the description names all four bars', ['Bar 1.', 'Bar 4.', 'come round again'].every((x) => W.describe(FOUR).includes(x)), true);
+check('a two-bar drill is unchanged', [W.barsIn(W.cleanRules(UP.concat(DN))), W.cleanRules(UP.concat(DN)).length], [2, 10]);
+check('the turn at bar 3: a tone of C△7 below the note two beats back', [W.stepCheck(five, 'D3 E3 F3 Gb3 G3 A3 B3 C4'.split(' ').map(midi), midi('G3'), FOUR).ok, W.stepCheck(five, 'D3 E3 F3 Gb3 G3 A3 B3 C4'.split(' ').map(midi), midi('C4'), FOUR).ok], [true, false]);
+
+const UD = W.DRILLS.find((d) => d.id === 'updown');
+check('the built-in up-and-down drill: four bars, chord tones on 1 and 3, the rest free', [W.barsIn(W.cleanRules(UD.rules)), W.codes(W.cleanRules(UD.rules)).join(' ')], [4, 'ctu any ctu any ctu any ctu any ctd any ctd any ctd any ctd any']);
+// C△7 for five bars: up through bars 1 and 2, down through 3 and 4, and bar 5 has to go up again from bar 4's beat 3.
+const allC = barsPattern([[[0, CM]], [[0, CM]], [[0, CM]], [[0, CM]], [[0, CM]]]), udLine = 'C3 D3 E3 F3  G3 A3 B3 Db4  G3 A3 E3 F3  C3 B2 G2 A2';
+const ud = (before, note) => W.stepCheck(allC, before.split(' ').filter(Boolean).map(midi), midi(note), UD.rules).ok;
+check('as a timed take, every strong beat of that line is right', (() => { const r = W.analyse(allC, take(udLine + '  B2 C3 E3 G3'), { drill: 'updown' }); return `${r.drill.ok}/${r.drill.total}`; })(), '10/10');
+check('bar 3 beat 1 turns: below the B two beats back', [ud('C3 D3 E3 F3  G3 A3 B3 Db4', 'G3'), ud('C3 D3 E3 F3  G3 A3 B3 Db4', 'C4')], [true, false]);
+check('bar 5 beat 1 turns again: above the G two beats back', [ud(udLine, 'B2'), ud(udLine, 'E2')], [true, false]);
+check('beats 2 and 4 take anything', [ud('C3', 'Gb3'), ud('C3 D3 E3', 'Ab2')], [true, true]);
+
+console.log('-- double stop: the root with the third a tenth above');
+// Dm7 | G7. Over Dm7 the third is a minor tenth above the root (D + F), over G7 a major tenth (G + B).
+const D10 = ['d10', 'any', 'any', 'any'];
+const two = (before, low, high, rules) => { const r = W.stepCheck(one, before.split(' ').filter(Boolean).map(midi), midi(low), rules || D10, high ? midi(high) : undefined); return r && [r.ok, r.why]; };
+check('D with F a minor tenth above, over Dm7', two('', 'D3', 'F4')[0], true);
+check('the same an octave lower', two('', 'D2', 'F3')[0], true);
+check('a major tenth over a minor chord is the wrong third', two('', 'D3', 'Gb4'), [false, 'the top note is a major tenth above the root; the third is a minor tenth above']);
+check('the root alone is not enough', two('', 'D3', null), [false, 'only one note was heard (the root): pluck the root and the third a minor tenth above it together']);
+check('the low note has to be the root', two('', 'F3', 'A4'), [false, 'the low note is ♭3, not the root']);
+check('a ninth on top is named', two('', 'D3', 'E4')[1], 'the top note is a ninth above the root; the third is a minor tenth above');
+check('G with B a major tenth above, over G7', two('D3 F3 E3 C3', 'G2', 'B3')[0], true);
+check('G with B♭ is not', two('D3 F3 E3 C3', 'G2', 'Bb3')[0], false);
+check('the result carries the top note', W.stepCheck(one, [], midi('D3'), D10, midi('F4')).upper, midi('F4'));
+check('which beats ask for two notes', [0, 1, 4].map((i) => W.wantsDouble(one, i, D10)), [true, false, true]);
+check('a second note is ignored where the box asks for one', W.stepCheck(one, [midi('D3')], midi('F3'), ['d10', '3', 'any', 'any'], midi('A4')).ok, true);
+check('an approach note before it aims at the root', [step(one, 'D3 F3 E3', 'Ab2', ['d10', 'any', 'any', 'above']), step(one, 'D3 F3 E3', 'C3', ['d10', 'any', 'any', 'above'])], [true, false]);
+check('a timed take checks the root', [score(one, 'D3 F3 E3 C3  G2 B2 D3 F3', D10), score(one, 'F3 F3 E3 C3  G2 B2 D3 F3', D10)], ['2/2', '1/2']);
+check('its mark over the bar', hints(0, D10), '1+10 ? ? ?');
+check('it is in the list of rules', W.RULES.some((r) => r[0] === 'd10') && W.cleanRules(D10)[0], 'd10');
+
 console.log('-- chord tone between the last two notes');
 const BW = ['any', 'any', 'betw', 'any'];
 check('D up to A on Dm7: F is the chord tone between', score(one, 'D3 A3 F3 C4  B3 G3 F3 D3', BW), '2/2');

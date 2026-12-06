@@ -55,6 +55,31 @@ expect('the same note three times', q([43, 43, 43]));
 expect('long waits between notes (nothing invented while a note dies away)', [[38, 2.5, true], [45, 3, true], [41, 2, false]]);
 expect('quick notes, four to the second', [38, 40, 41, 43, 45, 43, 41, 40].map((m) => [m, 0.25, false]));
 
+// Double stops: two strings plucked together a tenth apart, heard as { midi (low), upper } when the listener is
+// asked to look for them (the third argument of push), and as single notes otherwise.
+function hearTwo(line, wide) {
+  const total = line.reduce((a, n) => a + n.gap, 0) + 2.5, x = new Float32Array(Math.round(total * SR));
+  let t = 0.6;
+  for (const n of line) { n.notes.forEach((m, k) => pluck(x, t + ((n.late || [])[k] || 0), m, n.gap * 0.95, (n.level || [])[k] || 1, !!n.ring)); t += n.gap; }
+  const L = A.liveListener(SR, 0.5), heard = [];
+  for (let o = 0; o + BLOCK <= x.length; o += BLOCK) L.push(x.subarray(o, o + BLOCK), o / SR, wide).forEach((n) => heard.push(name(Math.round(n.midi)) + (n.upper === undefined ? '' : '+' + name(Math.round(n.upper)))));
+  return heard.join(' ');
+}
+const expectTwo = (label, line, want, wide) => { const got = hearTwo(line, wide === undefined ? true : wide), ok = got === want; if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${ok ? '' : `\n     want ${want}\n     got  ${got}`}`); };
+const tenth = (r, iv, more) => Object.assign({ notes: [r, r + iv], gap: 1.2 }, more || {});
+expectTwo('major tenths from F1 up', [29, 33, 38, 43, 48].map((r) => tenth(r, 16)), 'F1+A2 A1+Db3 D2+Gb3 G2+B3 C3+E4');
+expectTwo('minor tenths', [29, 33, 38, 43, 48].map((r) => tenth(r, 15)), 'F1+Ab2 A1+C3 D2+F3 G2+Bb3 C3+Eb4');
+expectTwo('the top note much quieter', [31, 40].map((r) => tenth(r, 16, { level: [1, 0.4] })), 'G1+B2 E2+Ab3');
+expectTwo('the low note much quieter', [31, 40].map((r) => tenth(r, 15, { level: [0.4, 1] })), 'G1+Bb2 E2+G3');
+expectTwo('the top string a little late (40 ms)', [31, 40].map((r) => tenth(r, 16, { late: [0, 0.04] })), 'G1+B2 E2+Ab3');
+expectTwo('the top string clearly late (120 ms): still one double stop', [31, 40].map((r) => tenth(r, 16, { late: [0, 0.12] })), 'G1+B2 E2+Ab3');
+expectTwo('each left ringing into the next', [tenth(31, 16, { ring: true }), tenth(36, 15, { ring: true }), tenth(29, 16, { ring: true })], 'G1+B2 C2+Eb3 F1+A2');
+expectTwo('the same double stop again while it rings', [tenth(36, 16, { ring: true }), tenth(36, 16)], 'C2+E3 C2+E3');
+expectTwo('a wrong top note is still heard (a ninth, an eleventh)', [tenth(36, 14), tenth(36, 17)], 'C2+D3 C2+F3');
+expectTwo('single notes are not turned into double stops', [29, 33, 38, 43, 50, 57].map((r) => ({ notes: [r], gap: 1 })), 'F1 A1 D2 G2 D3 A3');
+expectTwo('nor is a note after one left ringing a tenth above it', [{ notes: [52], gap: 1, ring: true }, { notes: [36], gap: 1 }], 'E3 C2');
+expectTwo('when not asked, nothing changes: one note is reported', [tenth(36, 16)], 'C2', false);
+
 // Octave placement: an unsure octave follows the last few notes; a sure one stays.
 const same = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : '  got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)}`); };
 same('unsure octave: placed nearest the last few notes', A.placeOctave(50, false, [36, 38, 40]), 38);

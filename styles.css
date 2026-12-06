@@ -331,7 +331,7 @@ main { min-width: 0; }
 .rule-row select { min-width: 0; width: 100%; }
 /* A two-bar drill: "Bar 1" and "Bar 2" headings, each over its own four boxes. In a one-bar drill both are hidden. */
 .rule-bar-head { grid-column: 1 / -1; font-size: .78rem; font-weight: 700; color: var(--text); margin-top: 2px; }
-.rule-row:not(.two) .rule-bar-head, .rule-row:not(.two) .bar2 { display: none; }
+.rule-row:not(.two) .rule-bar-head, .rule-row:not(.two) .bar2, .rule-row:not(.four) .bar34 { display: none; }
 .drill-bars { flex: 0 0 auto; }
 .drill-bars button { padding: 4px 10px; font-size: .82rem; }
 .drill-save { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

@@ -94,11 +94,11 @@
     }
     $('song').onchange = () => { settings.song = $('song').value; changed(true); };
     // One dropdown per beat. Picking a drill fills them in; changing one changes what the next take is judged on.
-    // Eight of them: the second four are for the second bar of a two-bar drill, and are hidden in a one-bar drill.
-    for (let i = 0; i < 8; i++) {
-      if (i % 4 === 0) { const head = document.createElement('div'); head.className = 'rule-bar-head' + (i ? ' bar2' : ''); head.textContent = 'Bar ' + (i / 4 + 1); $('rule-row').append(head); }
+    // Sixteen of them, four bars' worth: a one-bar drill shows the first four, a two-bar drill eight.
+    for (let i = 0; i < 16; i++) {
+      if (i % 4 === 0) { const head = document.createElement('div'); head.className = 'rule-bar-head' + (i >= 8 ? ' bar34' : i ? ' bar2' : ''); head.textContent = 'Bar ' + (i / 4 + 1); $('rule-row').append(head); }
       const lab = document.createElement('label'), sel = document.createElement('select');
-      if (i >= 4) lab.className = 'bar2';
+      if (i >= 4) lab.className = i >= 8 ? 'bar34' : 'bar2';
       lab.textContent = 'Beat ' + (i % 4 + 1); sel.id = 'rule-' + i;
       sel.setAttribute('aria-label', `Rule for bar ${Math.floor(i / 4) + 1}, beat ${i % 4 + 1}`);
       // A dot beside Beats 2, 3 and 4: the box the second beat of a two-beat chord uses in this bar of the drill.
@@ -122,12 +122,21 @@
       sel.onchange = () => { if (i < RP.walking.barsIn(settings.rules) * 4) settings.rules[i] = sel.value; changed(false); };
       lab.append(sel); $('rule-row').append(lab);
     }
-    // One bar or two. Going to two starts the second bar as a copy of the first; going back keeps the first.
+    // One bar, two or four. Going to two starts the second bar as a copy of the first. Going to four starts bars 3
+    // and 4 as bars 1 and 2 with every up and down swapped (above for below, and so on), so a line that climbs for
+    // two bars comes back down for two. Going to fewer keeps the first bars.
     $('drill-bars').querySelectorAll('button').forEach((b) => {
       b.onclick = () => {
-        const two = b.dataset.v === '2', r = settings.rules;
-        if (two === (r.length >= 8)) return;
-        settings.rules = two ? r.slice(0, 4).concat(r.slice(0, 4), [r[4], r[4]]) : r.slice(0, 4).concat([r[8]]);
+        const want = +b.dataset.v, r = RP.walking.cleanRules(settings.rules), have = RP.walking.barsIn(r);
+        if (want === have) return;
+        const c = RP.walking.codes(r), sh = r.slice(have * 4);
+        let nc, ns;
+        if (want < have) { nc = c.slice(0, want * 4); ns = sh.slice(0, want); }
+        else {
+          const two = have === 1 ? c.concat(c) : c, s2 = have === 1 ? [sh[0], sh[0]] : sh;
+          nc = want === 2 ? two : two.concat(RP.walking.flipRules(two)); ns = want === 2 ? s2 : s2.concat(s2);
+        }
+        settings.rules = nc.concat(ns);
         changed(false);
       };
     });
@@ -347,13 +356,13 @@
     const sel = $('drill'); sel.innerHTML = '';
     list.forEach((x) => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; sel.append(o); });
     sel.value = d.id;
-    const twoBars = settings.rules.length >= 8, shorts = RP.walking.shortBoxes(settings.rules);
-    for (let i = 0; i < 8; i++) {
-      $('rule-' + i).value = (i < (twoBars ? 8 : 4) && settings.rules[i]) || 'any'; $('rule-' + i).disabled = !!d.special;
+    const nBars = RP.walking.barsIn(settings.rules), shorts = RP.walking.shortBoxes(settings.rules);
+    for (let i = 0; i < 16; i++) {
+      $('rule-' + i).value = (i < nBars * 4 && settings.rules[i]) || 'any'; $('rule-' + i).disabled = !!d.special;
       if (i % 4 > 0) { $('short-' + i).checked = (shorts[Math.floor(i / 4)] === undefined ? 3 : shorts[Math.floor(i / 4)]) === i % 4; $('short-' + i).disabled = !!d.special; }
     }
-    $('rule-row').classList.toggle('two', twoBars);
-    $('drill-bars').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', (b.dataset.v === '2') === twoBars); b.disabled = !!d.special; });
+    $('rule-row').classList.toggle('two', nBars >= 2); $('rule-row').classList.toggle('four', nBars === 4);
+    $('drill-bars').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', +b.dataset.v === nBars); b.disabled = !!d.special; });
     if (!nameTyped) $('drill-name').value = d.name;
     $('drill-delete').classList.toggle('hidden', !d.custom);
     $('drill-reset').classList.toggle('hidden', !(d.builtin && d.edited));
@@ -366,7 +375,7 @@
     // When the box that later note falls in names one degree (say 3), the note is known in advance and there is nothing
     // to warn about. A target is always in box 1. The very next note is in the next box, or, when a bar holds several
     // chords or three beats, in one of the others listed here.
-    const R = RP.walking.codes(settings.rules), firsts = R.length > 4 ? [0, 4] : [0], fixed = (k) => /^[1-7]$/.test(R[k]);
+    const R = RP.walking.codes(settings.rules), firsts = Array.from({ length: R.length / 4 }, (_, k) => 4 * k), fixed = (k) => /^[1-7]$/.test(R[k]);
     const nextOf = (i) => { const b = i - (i % 4), x = i % 4, sh = shorts[b / 4]; return x === 3 ? firsts : [b + x + 1, b + sh].filter((k) => k > i && k < b + 4).concat(x === 0 || sh === x ? firsts : []); };
     const ahead = d.special ? [] : R.map((r, i) => ((RP.walking.isTarget(r) && !firsts.every(fixed)) || (RP.walking.isLead(r) && !nextOf(i).every(fixed)) ? i : -1)).filter((i) => i >= 0);
     const warn = settings.stepMode && ahead.length > 0;
@@ -937,7 +946,7 @@
   function stepBegin() {
     const c = RP.audio.getCtx();
     lastStep = null;
-    run = { mode: 'step', audio: RP.audio.startRun(false), pat: pattern, input: settings.input, played: [], step: { notes: [], wrong: 0, chord: null, since: null, tries: 0, redo: false } };
+    run = { mode: 'step', audio: RP.audio.startRun(false), pat: pattern, input: settings.input, played: [], step: { notes: [], uppers: [], pending: null, wrong: 0, chord: null, since: null, tries: 0, redo: false } };
     review = { notes: {}, extras: [], noLane: true, pitch: {}, sharp: /^(G|D|A|E|B|F♯|F#|C♯|C#)(?![♭b])/.test(currentSong().key || '') };
     $('walk-report').innerHTML = '';
     followTop = null;
@@ -946,7 +955,15 @@
     setButtons();
     if (run.input === 'mic') {
       const live = RP.analysis.liveListener(c.sampleRate, settings.sensitivity);
-      RP.audio.onMicBlock((t, data) => { if (run && run.mode === 'step') live.push(data, t).forEach((n) => stepNote(Math.round(RP.analysis.placeOctave(n.midi, n.octSure, run.step.notes.map((m) => m - 12))))); });
+      // On a beat that asks for a double stop the listener also looks for the second note (and takes a little longer).
+      RP.audio.onMicBlock((t, data) => {
+        if (!run || run.mode !== 'step') return;
+        live.push(data, t, RP.walking.wantsDouble(run.pat, run.step.notes.length, settings.rules)).forEach((n) => {
+          if (!run || run.mode !== 'step') return;
+          const low = Math.round(RP.analysis.placeOctave(n.midi, n.octSure, run.step.notes.map((m) => m - 12)));
+          stepNote(low, n.upper === undefined ? undefined : low + Math.round(n.upper - n.midi));
+        });
+      });
     }
     RP.audio.leadReady(); // the Lead voice for the notes played; the piano stands in until it has loaded
     setStatus('Step mode: play the first note. Take as long as you like.');
@@ -1020,6 +1037,7 @@
           for (const iv of ch.tones || []) RP.audio.tone(r.audio.out, 55 + ((ch.root + iv - 7 + 24) % 12), t0 + k * beat, len * beat, 0.125 * chordGain());
         }
         RP.audio.lead(r.audio.out, st.notes[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.09 * leadGain());
+        if (st.uppers && st.uppers[k]) RP.audio.lead(r.audio.out, st.uppers[k], t0 + k * beat, (k === n - 1 ? 2 : 0.95) * beat, 0.07 * leadGain()); // the top note of a double stop
       }
     } catch (e) { /* no sound: the line still moves */ }
     const me = run = { mode: 'echo', audio: r.audio, pat: r.pat, input: r.input };
@@ -1048,14 +1066,24 @@
   }
 
   // A note has been played (sounding pitch, as a MIDI number).
-  function stepNote(sounding) {
+  // upperSounding: the top note of a double stop, when the microphone heard two notes at once. Typed and MIDI notes
+  // come one at a time, so on a double-stop beat the first is kept as the low note and the second completes it.
+  function stepNote(sounding, upperSounding) {
     if (!run || run.mode !== 'step') return;
-    const st = run.step, midi = sounding + 12, res = RP.walking.stepCheck(run.pat, st.notes, midi, settings.rules);
+    const st = run.step;
+    if (run.input !== 'mic' && upperSounding === undefined && RP.walking.wantsDouble(run.pat, st.notes.length, settings.rules)) {
+      if (st.pending === null) { st.pending = sounding; setStatus('Double stop: that is the low note. Now the top note.'); return; }
+      let lo = st.pending, hi = sounding; st.pending = null;
+      if (run.input === 'keys') hi = lo + 12 + ((((hi - lo) % 12) + 12) % 12); // a typed letter has no octave: put it in the octave above the low note
+      else if (hi < lo) { const x = lo; lo = hi; hi = x; }
+      sounding = lo; upperSounding = hi;
+    }
+    const midi = sounding + 12, upper = upperSounding === undefined ? undefined : upperSounding + 12, res = RP.walking.stepCheck(run.pat, st.notes, midi, settings.rules, upper);
     if (!res) return;
-    const e = run.pat.events[res.index], name = RP.walking.spell(midi, chordAt(run.pat, e)).name;
+    const e = run.pat.events[res.index], two = res.upper !== undefined, name = RP.walking.spell(midi, chordAt(run.pat, e)).name + (two ? ' + ' + RP.walking.spell(res.upper, chordAt(run.pat, e)).name : '');
     const where = `Bar ${barNo(e.measure)}, beat ${Math.floor(e.pos / run.pat.meter.beat) + 1}`;
     review.notes[res.index] = { color: MARK.hit, headColor: !res.ok ? MARK.miss : res.judged ? MARK.hit : '#111', missed: false, u0: 0, u1: 0, tip: `${where}: ${name}${res.label ? ' (' + res.label + ')' : ''} · ${res.why}` };
-    review.pitch[res.index] = { midi, text: res.label, want: null };
+    review.pitch[res.index] = { midi, text: res.label, want: null, upper: two ? res.upper : null };
     if (!res.ok) {
       st.wrong++; st.tries++;
       setStatus(`${where}: ${name} · ${res.why}. Try another note.`, true);
@@ -1070,6 +1098,7 @@
       if (ch) RP.speed.add({ label: ch.label, rule: info.rule, place: info.place, ms: nowMs - st.since, first: st.tries === 0 });
     }
     st.since = nowMs; st.tries = 0; st.redo = false;
+    st.uppers[st.notes.length] = two ? res.upper : null;
     st.notes.push(midi);
     if (res.last) { stepDone(); return; }
     setStatus(`${where}: ${name} · ${res.why}.`);
@@ -1082,7 +1111,7 @@
     const st = run.step, evs = stepEvents(run.pat), cur = evs[st.notes.length];
     if (cur) { delete review.notes[cur.index]; delete review.pitch[cur.index]; }
     if (!st.notes.length) { stepShow(); return; }
-    st.notes.pop(); st.redo = true; st.tries = 0;
+    st.notes.pop(); st.uppers.length = st.notes.length; st.pending = null; st.redo = true; st.tries = 0;
     const e = evs[st.notes.length];
     delete review.notes[e.index]; delete review.pitch[e.index];
     setStatus(`Back to bar ${barNo(e.measure)}, beat ${Math.floor(e.pos / run.pat.meter.beat) + 1}. Play it again.`);
@@ -1098,7 +1127,7 @@
     if (review) { review.target = null; review.hints = null; }
     draw();
     setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Playing it back; press Start for another go.`);
-    lastStep = { pat: r.pat, step: { notes: st.notes.slice() }, input: r.input };
+    lastStep = { pat: r.pat, step: { notes: st.notes.slice(), uppers: (st.uppers || []).slice() }, input: r.input };
     stepPlayback(r, true);
   }
 

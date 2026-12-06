@@ -334,6 +334,58 @@
     return { midi: 69 + 12 * Math.log2(best.c.f / 440), conf: second && second.s > 0 ? best.s / (best.s + second.s) : 1, octSure: !twin || twin.s < 0.5 * best.s };
   }
 
+  // Double stops: a second note sounding with the one the pitch reader found, about a tenth away (a ninth to an
+  // eleventh, so a wrong top note can be named too). `midi` is the note pitchOver read at `t`; it may be either
+  // of the two. Returns { low, high } (fractional sounding MIDI numbers) or null when only one note is there.
+  //
+  // How: a single note has no energy between its own harmonics. The top note of a tenth has its fundamental about
+  // 2.4 to 2.5 times the low note's, between the low note's 2nd and 3rd harmonics, so a peak there is another
+  // string. The other way round, a note a tenth below shows at 0.4 and 0.8 of the top note's frequency, below and
+  // just under its fundamental. Only what the attack ADDED counts (the level now less the level a moment before),
+  // so a note left ringing from the beat before is not taken for a partner; when the note itself did not rise (the
+  // same double stop plucked again while it rings) the level now is used. Octaves are not looked for: every
+  // harmonic of the upper note of an octave is also a harmonic of the lower one.
+  function tenthOver(x, sr, t, midi) {
+    const dec = Math.max(1, Math.round(sr / 12000)), fs = sr / dec;
+    const grab = (from, to) => {
+      const s = Math.max(0, Math.round(from * sr)), n = Math.floor((Math.min(x.length / sr, to) - s / sr) * fs);
+      if (n < 0.1 * fs) return null;
+      const y = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let v = 0; for (let k = 0; k < dec; k++) v += x[s + i * dec + k]; y[i] = v / dec; }
+      return y;
+    };
+    const post = grab(t + 0.03, t + 0.39), pre = grab(t - 0.3, t - 0.12);
+    if (!post) return null;
+    const amp = (y, f) => {
+      if (!y || f >= fs / 2 || f <= 0) return 0;
+      const w = (2 * Math.PI * f) / fs, cw = 2 * Math.cos(w), n = y.length; let s1 = 0, s2 = 0, norm = 0;
+      for (let i = 0; i < n; i++) { const h = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)), s0 = y[i] * h + cw * s1 - s2; s2 = s1; s1 = s0; norm += h; }
+      return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - cw * s1 * s2)) / (norm / 2);
+    };
+    const f = 440 * Math.pow(2, (midi - 69) / 12), now = (q) => amp(post, q);
+    const own = Math.max(now(f), now(2 * f), now(3 * f));
+    if (own <= 0) return null;
+    const fresh = Math.max(0, now(f) - amp(pre, f)) >= 0.3 * now(f) || Math.max(0, now(2 * f) - amp(pre, 2 * f)) >= 0.3 * now(2 * f);
+    const added = (q) => (fresh ? Math.max(0, now(q) - amp(pre, q)) : now(q));
+    const NEED = 0.15, LO = 13.4, HI = 17.6, STEP = 0.1;
+    // A: the note read is the low one. Look for the top note's fundamental between this note's harmonics.
+    let up = null;
+    { let best = -1, at = 0, edge = 0;
+      for (let s = LO; s <= HI + 1e-9; s += STEP) { const v = added(f * Math.pow(2, s / 12)); if (v > best) { best = v; at = s; } if (s < LO + 0.05 || s > HI - 0.05) edge = Math.max(edge, v); }
+      if (at > LO + 0.25 && at < HI - 0.25 && best >= NEED * own && best >= 1.5 * edge) up = { semis: at, v: best / own }; }
+    // B: the note read is the top one. Look for a low note's fundamental and second harmonic under it.
+    let down = null;
+    { let best = -1, at = 0, edge = 0;
+      for (let s = LO; s <= HI + 1e-9; s += STEP) {
+        const fl = f / Math.pow(2, s / 12), a1 = added(fl), a2 = added(2 * fl), v = a1 + 0.8 * a2;
+        if (v > best) { best = v; at = s; } if (s < LO + 0.05 || s > HI - 0.05) edge = Math.max(edge, v);
+      }
+      if (at > LO + 0.25 && at < HI - 0.25 && best >= 2 * NEED * own && best >= 1.5 * edge) down = { semis: at, v: best / (2 * own) }; }
+    if (up && (!down || up.v >= down.v)) return { low: midi, high: midi + up.semis };
+    if (down) return { low: midi - down.semis, high: midi };
+    return null;
+  }
+
   // Where to put a note whose octave is in doubt: the octave nearest the last few notes (their average), inside the
   // range the staff shows (F1 to F3 sounding). A note read outside that range is treated as in doubt too. A note
   // whose octave is sure, or the first note of a line, stays where it was read.
@@ -354,14 +406,17 @@
   // Notes as they are played. Give it each block of input with the time of its first sample; it gives back the notes
   // that have started, once each, about a fifth of a second after the attack, read the same way as in a finished
   // take (detectOnsets, then pitchOver) over the last second and a half of sound.
+  // push(data, t, wide): with `wide` the listener also looks for a second note a tenth from the one it reads (a
+  // double stop) and reports it as { midi (the low note), upper }. That needs more of the note, so a note is then
+  // reported about 0.4 s after it starts instead of 0.22 s.
   function liveListener(sr, sensitivity) {
-    const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22;
-    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity;
+    const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22, NEED_WIDE = 0.42;
+    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity, lastDouble = -Infinity;
     const done = [];
     const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
     const rms = (from, to) => { const a = Math.max(0, Math.round(from * sr)), b = Math.min(buf.length, Math.round(to * sr)); let e = 0; for (let i = a; i < b; i++) e += buf[i] * buf[i]; return b > a ? Math.sqrt(e / (b - a)) : 0; };
     return {
-      push(data, t) {
+      push(data, t, wide) {
         const keep = Math.max(0, Math.min(buf.length, KEEP - data.length)), all = new Float32Array(keep + data.length);
         all.set(buf.subarray(buf.length - keep), 0); all.set(data, keep);
         buf = all; t0 = t - keep / sr;
@@ -381,15 +436,19 @@
         if (loud < 0.004) return out;
         const began = clock();
         for (const on of detectOnsets(buf, sr, sensitivity)) {
-          if (on < LEAD || on > len - NEED) continue;       // needs sound before it and enough of the note after it
+          if (on < LEAD || on > len - (wide ? NEED_WIDE : NEED)) continue; // needs sound before it and enough of the note after it
           const abs = t0 + on;
           if (done.some((d) => Math.abs(d - abs) < 0.09)) continue;
+          if (abs - lastDouble < 0.3 && abs > lastDouble) { done.push(abs); continue; } // the second string of a double stop already reported
           done.push(abs); if (done.length > 16) done.shift();
           // A real attack is louder than what came just before it. A wobble inside a note that is dying away is not.
           const after = rms(on + 0.02, on + 0.12), before = rms(on - 0.045, on - 0.01);
           if (after < 0.004 || after < before * 1.25) continue;
           const p = pitchOver(buf, sr, on, on + 0.19);
-          if (p && p.conf >= 0.4) out.push({ t: abs, midi: p.midi, octSure: p.octSure });
+          if (!p || p.conf < (wide ? 0.25 : 0.4)) continue;
+          const two = wide ? tenthOver(buf, sr, on, p.midi) : null;
+          if (two) { lastDouble = abs; out.push({ t: abs, midi: two.low, upper: two.high, octSure: true }); }
+          else if (p.conf >= 0.4) out.push({ t: abs, midi: p.midi, octSure: p.octSure });
         }
         nextAt = t + (3 * (clock() - began)) / 1000 - data.length / sr;
         return out;
@@ -469,5 +528,5 @@
     };
   }
 
-  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, placeOctave, liveListener, grade };
+  RP.analysis = { detectOnsets, noteEnds, pitchAt, pitchOver, tenthOver, placeOctave, liveListener, grade };
 })(window.RP = window.RP || {});
