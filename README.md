@@ -228,15 +228,10 @@ it open. The Progress card always sits below the score.
    as long as it heard it ring: a pluck with no piano note on it was missed, and
    a piano note with no pluck under it is an extra.
 
-The **beat light** in the header flashes on every beat (red on beat 1) during
-the count-in and the whole take, whether or not the metronome is audible —
-handy with *Metronome during take* off to keep the click out of the mic.
-
 **Clicks** (Settings → Metronome & feel) picks what the metronome plays, for
 Listen and a take: **Beats** (every beat), **8ths** (every "&" too, softer and
 lower than the beat, including the count-in), or **2 & 4** (only the even beats,
-like a jazz hi-hat; the count-in still clicks every beat so you can find 1, and
-the beat light keeps flashing every beat). Calibrate always clicks beats only. The **Click** slider (Settings → Metronome & feel) sets the metronome volume (0–200%, 100% is
+like a jazz hi-hat; the count-in still clicks every beat so you can find 1). Calibrate always clicks beats only. The **Click** slider (Settings → Metronome & feel) sets the metronome volume (0–200%, 100% is
 the normal level). It applies right away, even mid-take, and is remembered.
 
 **View** (Score section) picks the notation: *Rhythm on the stave* (default)

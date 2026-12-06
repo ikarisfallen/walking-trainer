@@ -683,7 +683,6 @@
       for (const e of pat.events) if (tm.noteAt(e) <= now) cur = e.index;
       moveCursor(cur);
     }
-    beatLight(now, tm, m);
     if (now >= tm.end + 0.35) { finish(); return; }
     requestAnimationFrame(tick);
   }
@@ -716,28 +715,9 @@
     cur.classList.remove('hidden');
   }
 
-  // Visual metronome: flashes on every click position (count-in and take),
-  // whether or not the click is audible; beat 1 of each bar flashes stronger.
-  let lastBeat = -1;
-  function beatLight(now, tm, m) {
-    const light = $('beat-light');
-    const n = Math.floor((now - tm.t0) / (tm.spu * m.click) + 1e-6);
-    if (n < 0 || now > tm.end || n === lastBeat) return;
-    lastBeat = n;
-    const inBar = n % (m.units / m.click);
-    $('beat-num').textContent = inBar + 1;
-    light.classList.remove('flash', 'down');
-    void light.offsetWidth; // restart the fade
-    light.classList.add('flash');
-    if (inBar === 0) light.classList.add('down');
-  }
-
   function clearOverlay() {
     $('cursor').classList.add('hidden');
     $('count').classList.add('hidden');
-    lastBeat = -1;
-    $('beat-light').classList.remove('flash', 'down');
-    $('beat-num').textContent = '';
   }
 
   // Wait for the piano before anything plays. Resolves false if another action

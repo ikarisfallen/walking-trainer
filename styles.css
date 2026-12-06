@@ -245,21 +245,6 @@ main { min-width: 0; }
 .metro-opts select { flex: 1; min-width: 0; }
 .metro-opts .seg { flex: 1; }
 
-/* Beat light in the header. */
-.beat-light {
-  width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--surface-2); border: 2px solid var(--border);
-  font: 700 .9rem var(--mono); color: var(--muted);
-}
-.beat-light.flash { animation: beat-flash .22s ease-out; }
-.beat-light.flash.down { animation-name: beat-flash-down; animation-duration: .28s; }
-@keyframes beat-flash {
-  from { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 14px var(--accent); }
-}
-@keyframes beat-flash-down {
-  from { background: var(--rec); border-color: var(--rec); color: #fff; box-shadow: 0 0 18px var(--rec); }
-}
 
 /* Progress log */
 .progress { margin-top: 16px; }
