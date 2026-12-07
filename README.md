@@ -18,10 +18,9 @@ latency calibration, note detection and timing report.
   a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
   strip are the rules as chips: tap a rule, then tap every note that should use it. Tapping a note first and then
   a rule also works. The twelve most used rules are always shown; *More rules* opens the rest under their
-  headings. *Two chords per bar* (above the strip, with 4 notes per bar) redraws each bar the way a bar with two
-  chords is judged: two notes for each chord, the first using Beat 1's rule and the second the rule of Beat 2, 3
-  or 4, named under the note. Tap a second note to step through the three; this replaces the dots described
-  below. With 2 or 1 notes per bar the strip shows half or whole notes and only the beats that have one; the
+  headings. *Rule for beat 2 of 2-chord bars* (under the strip) is a switch, Beat 2 or Beat 4: when a bar has two
+  chords, each chord plays Beat 1's rule and then the rule of that beat. Beat 4 is the default. It applies to
+  the whole drill and replaces the dots described below. With 2 or 1 notes per bar the strip shows half or whole notes and only the beats that have one; the
   rules of the other beats are kept.
 - **Drill** (next to the song picker) chooses what is judged. A drill is four rules, one for each beat of the bar,
   shown in four boxes under the picker. Each box can be:
