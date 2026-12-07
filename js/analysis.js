@@ -387,9 +387,9 @@
   }
 
   // Where to put a note whose octave is in doubt: the octave nearest the last few notes (their average), inside the
-  // range the staff shows (F1 to F3 sounding). A note read outside that range is treated as in doubt too. A note
+  // range the staff shows (F1 to A4 sounding). A note read outside that range is treated as in doubt too. A note
   // whose octave is sure, or the first note of a line, stays where it was read.
-  const OCT_LOW = 29, OCT_HIGH = 53;
+  const OCT_LOW = 29, OCT_HIGH = 69;
   function placeOctave(midi, sure, recent) {
     if (midi === null || midi === undefined) return midi;
     const prev = (recent || []).filter((v) => v !== null && v !== undefined).slice(-3);

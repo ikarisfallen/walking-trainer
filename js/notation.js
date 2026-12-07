@@ -58,8 +58,13 @@
     }
     const sectionOf = (m) => pattern.bars && pattern.bars[m] && pattern.bars[m].section;
     const lane = !!(review && !review.noLane); // the timing lane under each stave
-    const lineH = LINE_H + (lane ? LANE_ROOM : 0) + (chart ? CHART_ROOM : 0) + (pitched ? PITCH_ROOM : 0);
-    const staveTop = STAVE_TOP + (chart ? CHART_ROOM : 0);
+    // Notes above written F4 climb into the chord symbols, so every system gets more room over the stave and the
+    // symbols move up by the same amount: 5 px for each staff step the highest note drawn is above F4.
+    let hi = 0;
+    if (pitched) for (const p of Object.values(review.pitch)) for (const v of [p.midi, p.want, p.upper]) if (typeof v === 'number' && v > hi) hi = v;
+    const lift = hi > 65 ? Math.ceil(((hi - 65) * 7) / 12) * 5 : 0;
+    const lineH = LINE_H + (lane ? LANE_ROOM : 0) + (chart ? CHART_ROOM : 0) + (pitched ? PITCH_ROOM : 0) + lift;
+    const staveTop = STAVE_TOP + (chart ? CHART_ROOM : 0) + lift;
 
     // Each bar asks for enough room for its notes and for every chord symbol to
     // fit before the next one (symbols sit over notes spaced by duration).
@@ -127,7 +132,7 @@
       if (pitched && col === 0) stave.addClef('bass');
       if (m === 0) stave.addTimeSignature(`${meter.num}/${meter.den}`);
       const section = sectionOf(m);
-      if (section) stave.setSection(section === 'i' ? 'Intro' : section, chart ? -46 : -30, -4, 12, true);
+      if (section) stave.setSection(section === 'i' ? 'Intro' : section, (chart ? -46 : -30) - lift, -4, 12, true);
       if (m === measures - 1) stave.setEndBarType(VF.Barline.type.END);
       stave.setContext(ctx).draw();
       // Bar numbers (the song's own, for an excerpt) at each line start and
@@ -297,18 +302,18 @@
       ctx.save();
       ctx.setFont('Georgia', 15, 'bold');
       ctx.setFillStyle('#000');
-      for (const c of chordsIn[m]) ctx.fillText(c.label, sx(c.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34));
+      for (const c of chordsIn[m]) ctx.fillText(c.label, sx(c.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift);
       // Step mode: the note to aim for, written over the chord that is coming up.
       if (review && review.target && review.target.measure === m) {
         ctx.setFont('Arial', 12, 'bold');
         ctx.setFillStyle('#2563eb');
-        ctx.fillText(review.target.text, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - 18);
+        ctx.fillText(review.target.text, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18);
       }
       // Step mode: over the bar being played, the degree each beat has to be.
       if (review && review.hints) {
         ctx.setFont('Arial', 13, 'bold');
         ctx.setFillStyle('#2563eb');
-        for (const h of review.hints) if (h.measure === m) ctx.fillText(h.text, sx(h.pos) + 1, top - (chart ? CHART_CHORD_ABOVE : 34) - 18);
+        for (const h of review.hints) if (h.measure === m) ctx.fillText(h.text, sx(h.pos) + 1, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18);
       }
       ctx.restore();
 

@@ -18,7 +18,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   // Typed notes: the letter keys A to G, by where the key is (so Alt and other layouts do not change them).
   const TYPED = { KeyC: 0, KeyD: 2, KeyE: 4, KeyF: 5, KeyG: 7, KeyA: 9, KeyB: 11 };
-  const TYPE_LOW = 29, TYPE_HIGH = 53; // typed notes sound between F1 and F3
+  const TYPE_LOW = 29, TYPE_HIGH = 69; // typed notes sound between F1 and A4
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
     drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, autoNext: false, stepPlayback: true, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,

@@ -85,9 +85,9 @@ const same = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stri
 same('unsure octave: placed nearest the last few notes', A.placeOctave(50, false, [36, 38, 40]), 38);
 same('sure octave: left where it was read', A.placeOctave(50, true, [36, 38, 40]), 50);
 same('unsure and already nearest: unchanged', A.placeOctave(41, false, [36, 38, 40]), 41);
-same('read above the range: brought down next to the line', A.placeOctave(62, true, [45, 47, 48]), 50);
-same('first note of a line: only kept in range', [A.placeOctave(40, false, []), A.placeOctave(64, false, [])], [40, 52]);
-same('never placed outside F1 to F3', A.placeOctave(34, false, [31, 30, 29]), 34);
+same('read above the range: brought down next to the line', A.placeOctave(74, true, [45, 47, 48]), 50);
+same('first note of a line: only kept in range', [A.placeOctave(40, false, []), A.placeOctave(76, false, [])], [40, 64]);
+same('never placed outside F1 to A4', A.placeOctave(34, false, [31, 30, 29]), 34);
 same('a clean plucked note is read with a sure octave', (() => { const x = new Float32Array(SR * 2); pluck(x, 0.5, 38, 0.8, 1, false); return A.pitchOver(x, SR, 0.5, 1.3).octSure; })(), true);
 
 console.log(bad ? `${bad} problem(s)` : 'all live-listening checks passed');

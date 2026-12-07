@@ -104,7 +104,7 @@
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : isTarget(x) ? `${WANT[x]} the target` : `the ${ORD[x]} of the chord`;
     const bar = (four) => four.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ');
-    const nb = r.length / 4, turn = ' A line that runs out of room (the next note that way would be below F1 or above F3) may turn round.';
+    const nb = r.length / 4, turn = ' A line that runs out of room (the next note that way would be below F1 or above A4) may turn round.';
     return (nb > 1 ? Array.from({ length: nb }, (_, k) => `Bar ${k + 1}. ${bar(r.slice(4 * k, 4 * k + 4))}`).join(' ') + (nb === 2 ? ' The two bars take turns through the exercise.' : ' The four bars come round again through the exercise.') : bar(r)) + (r.some((x) => isDir(x) && DIR[x][0] !== 'half' && DIR[x][0] !== 'scale') ? turn : '') + (r.some(isTarget) ? ' The target is the first note you play on the next chord (or in the next bar, when the chord carries on); scale steps come from the chord you are on when you play the approach note, in any key that chord fits (Em7 can be in D, C or G major). Any octave counts.' : '') + (sh.every((x) => x === sh[0]) ? ` Two chords in a bar: each chord uses Beat 1 then Beat ${sh[0] + 1}.` : ` Two chords in a bar: each chord uses Beat 1 then ${sh.map((x, k) => `Beat ${x + 1} in bar ${k + 1}`).join(', ')}.`) + ' A chord on every beat: each uses Beat 1.';
   }
 
@@ -247,13 +247,13 @@
   const arrival = (iv) => iv === -1 ? 'half step from above' : iv === 1 ? 'half step from below' : iv === -2 ? 'whole step from above' : iv === 2 ? 'whole step from below'
     : iv === 5 || iv === -7 ? 'from the fifth' : iv === 0 ? 'the same note' : `a leap of ${Math.abs(iv)} semitones`;
 
-  // The "nearest" rules never ask for a note above this: F3 as it sounds, written F4 on the staff.
-  const HIGHEST = 65;
+  // The "nearest" rules never ask for a note above this: A4 as it sounds, written A5 on the staff.
+  const HIGHEST = 81;
   // Is b a target of its chord (the root, third or fifth; with `all`, the seventh as well), no higher than HIGHEST,
   // and no further from the note before than the closest target in range?
   function nearest(b, prev, all) {
     if (b.midi === null || prev.midi === null) return { ok: false, why: 'not heard' };
-    // Octaves as heard are not trusted. The note before is brought inside the range (F1 to F3 as it sounds), and this
+    // Octaves as heard are not trusted. The note before is brought inside the range (F1 to A4 as it sounds), and this
     // note is read in the octave closest to it, also inside the range.
     const inRange = (v) => { while (v > HIGHEST) v -= 12; while (v < LOWEST) v += 12; return v; };
     prev = { midi: inRange(prev.midi) };
@@ -263,7 +263,7 @@
     const inSet = all ? b.chordTone : b.r35, what = all ? 'a chord tone' : 'the root, third or fifth';
     let dmin = 99; for (let m = Math.max(LOWEST, prev.midi - 11); m <= Math.min(HIGHEST, prev.midi + 11); m++) if (pcs.includes(mod(m, 12)) && m !== prev.midi) dmin = Math.min(dmin, Math.abs(m - prev.midi));
     const moved = Math.abs(b.midi - prev.midi), ok = inSet && b.midi <= HIGHEST && moved <= Math.max(2, dmin);
-    return { ok, why: !inSet ? `${b.label} is not ${what}` : b.midi > HIGHEST ? `${b.label} is above F3, the top of the range for this rule`
+    return { ok, why: !inSet ? `${b.label} is not ${what}` : b.midi > HIGHEST ? `${b.label} is above A4, the top of the range for this rule`
       : ok ? `${b.label}, ${moved} semitone${moved === 1 ? '' : 's'} away` : `${b.label} by a leap of ${moved} semitones; a target was ${dmin} away` };
   }
 
@@ -331,7 +331,7 @@
   // prev2Midi the one before that (null when there is none, or it was not heard). Returns { ok, why, want (a note
   // that would do), free (true when there is nothing to measure from, so the beat is not judged) }.
   //  - chord tone / triad above (below): in the chord, and higher (lower) than the note two beats back by 1 to 12
-  //    semitones, so the octave counts. When the next such note that way would leave the range (written F2 to F4),
+  //    semitones, so the octave counts. When the next such note that way would leave the range (written F2 to A5),
   //    the line may turn round: one the other way is accepted too. With nothing two beats back, any chord tone.
   //  - scale step up (down): the next note up (down) from the note before, in any scale the chord fits.
   //  - half step up (down): exactly one semitone from the note before.
@@ -529,7 +529,7 @@
       : rule === 'tone' ? (out.ok ? `${name}, a chord tone` : `${name} is not a chord tone`)
         : rule === 'triad' ? (out.ok ? `${name}, in the triad` : `${name} is not the root, third or fifth`)
         : rule === 'betw' ? (out.ok ? `${name}, a chord tone` : `${name} is not a chord tone`)
-        : rule === 'near' || rule === 'nearc' ? (out.ok ? `${name}, a target` : midi > HIGHEST ? `${name} is above F3, the top of the range for this rule` : `${name} is not ${rule === 'nearc' ? 'a chord tone' : 'the root, third or fifth'}`)
+        : rule === 'near' || rule === 'nearc' ? (out.ok ? `${name}, a target` : midi > HIGHEST ? `${name} is above A4, the top of the range for this rule` : `${name} is not ${rule === 'nearc' ? 'a chord tone' : 'the root, third or fifth'}`)
           : out.ok ? `${name}, the ${ORD[rule]}` : `${name} is not the ${ORD[rule]}`;
     return out;
   }

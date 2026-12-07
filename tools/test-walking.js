@@ -106,15 +106,15 @@ check('nearest target: after C4, a leap to G3 wants B3', wants(one, 'D3 F3 A3 C4
 check('nothing is offered below the lowest string', wants(one, 'Gb2 F3 A3 C4  B3 A3 G3 F3', ['1', 'any', 'any', 'any'])[0], midi('D3'));
 check('a beat that was not heard gets no suggestion', wants(one, '- F3 A3 C4  B3 A3 G3 F3', ['3', 'any', 'any', 'any'])[0], null);
 
-console.log('-- nearest triad and nearest chord tone, never above F3 as it sounds (written F4)');
+console.log('-- nearest triad and nearest chord tone, never above A4 as it sounds (written A5)');
 const NT = ['near', 'any', 'any', 'any'], NC = ['nearc', 'any', 'any', 'any'];
 check('nearest triad: after A, the seventh of G7 is refused', score(one, 'D3 F3 A3 A3  F3 A3 G3 F3', NT), '0/1');
 check('nearest chord tone: after E, F is the seventh of G7, a half step away', score(one, 'D3 F3 A3 E3  F3 A3 G3 F3', NC), '1/1');
 check('nearest chord tone: a leap to the root is refused when the third was beside it', score(one, 'D3 F3 A3 C4  G3 A3 G3 F3', NC), '0/1');
 check('nearest chord tone: after C4 the suggestion is B, a half step down', wants(one, 'D3 F3 A3 C4  G3 A3 G3 F3', NC), [midi('B3')]);
-check('top of the range: F4 written (F3 sounding) is accepted', score(one, 'D3 F3 A3 E4  F4 A3 G3 F3', NC), '1/1');
-check('above the range: G4 after F4 is refused though it is the root and close', score(one, 'D3 F3 A3 F4  G4 A3 G3 F3', NT), '0/1');
-check('above the range: the suggestion is the D below, not the G above', wants(one, 'D3 F3 A3 F4  G4 A3 G3 F3', NT), [midi('D4')]);
+check('top of the range: after A5 written (A4 sounding), G5 is accepted', score(one, 'D3 F3 A3 A5  G5 A3 G3 F3', NC), '1/1');
+check('above the range: B5 after A5 is refused though it is the third and close', score(one, 'D3 F3 A3 A5  B5 A3 G3 F3', NT), '0/1');
+check('above the range: the suggestion is the G below, not the B above', wants(one, 'D3 F3 A3 A5  B5 A3 G3 F3', NT), [midi('G5')]);
 check('nearest chord tone: B heard an octave low after C still counts as the half step down', score(one, 'D3 F3 A3 C4  B2 A3 G3 F3', NC), '1/1');
 check('nearest triad: a real leap to the root is still refused in any octave', score(one, 'D3 F3 A3 C4  G2 A3 G3 F3', NT), '0/1');
 console.log('-- chord tone (1 3 5 7) against triad (1 3 5)');
@@ -125,8 +125,8 @@ check('triad: C over Dm7 wants the D beside it', wants(one, 'C4 F3 A3 C4  B3 A3 
 console.log('-- step mode: one note at a time');
 const step = (pat, before, note, rules) => { const r = W.stepCheck(pat, before.split(" ").filter(Boolean).map(midi), midi(note), rules); return r && r.ok; };
 const D6 = ['tone', 'any', 'tone', 'chrom'];
-check('step mode: after F4 the nearest triad note above the range is refused', step(one, 'D3 F3 A3 F4', 'G4', NT), false);
-check('step mode: and the D below it is accepted', step(one, 'D3 F3 A3 F4', 'D4', NT), true);
+check('step mode: after A5 the nearest triad note above the range is refused', step(one, 'D3 F3 A3 A5', 'B5', NT), false);
+check('step mode: and the G below it is accepted', step(one, 'D3 F3 A3 A5', 'G5', NT), true);
 check('step mode: the seventh is refused where a triad note is asked for', step(one, '', 'C4', ['triad', 'any', 'any', 'any']), false);
 check('step mode: the fifth is accepted', step(one, '', 'A3', ['triad', 'any', 'any', 'any']), true);
 check('beat 1 must be a chord tone: E over Dm7 is refused', step(one, '', 'E3', D6), false);
@@ -296,8 +296,8 @@ check('going down: scale step down, then a chord tone below beat 1', [step(one, 
 check('a half step down', [step(one, 'D4 C4 A3', 'Ab3', DN), step(one, 'D4 C4 A3', 'G3', DN)], [true, false]);
 check('triad above: the 7th does not count', [step(one, 'D3 E3', 'A3', ['tru', 'any', 'tru', 'any']), step(one, 'D3 E3', 'C4', ['tru', 'any', 'tru', 'any'])], [true, false]);
 check('triad below', [step(one, 'A3 G3', 'F3', ['trd', 'any', 'trd', 'any']), step(one, 'A3 G3', 'C3', ['trd', 'any', 'trd', 'any'])], [true, false]);
-// The top of the range is written F4. From F4 the next tone of Dm7 up is A4, out of range, so the line may turn.
-check('out of room at the top: turning round is accepted', [step(one, 'F4 G4', 'D4', UP), why('F4 G4', 'D4', UP)], [true, '1, a chord tone: no room left above, so the line turns']);
+// The top of the range is written A5. From A5 the next tone of Dm7 up is C6, out of range, so the line may turn.
+check('out of room at the top: turning round is accepted', [step(one, 'A5 B5', 'F5', UP), why('A5 B5', 'F5', UP)], [true, '♭3, a chord tone: no room left above, so the line turns']);
 check('with room left, turning is not', step(one, 'D4 E4', 'C4', UP), false);
 check('out of room at the bottom', step(one, 'F2 G2', 'A2', ['ctd', 'any', 'ctd', 'any']), true);
 check('a timed take: a clean line up', score(one, 'D3 E3 F3 Gb3  G3 A3 B3 C4', UP), '8/8');

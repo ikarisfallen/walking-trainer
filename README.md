@@ -52,8 +52,8 @@ latency calibration, note detection and timing report.
     versions. These look ahead;
   - *nearest triad*: the root, third or fifth, whichever is closest to the note you just played.
     These look back, so they never depend on what comes next (this was called
-    *(nearest neighbor)*), and *nearest chord tone*: the same with the seventh allowed too. They measure from the note before by note name, reading each note in the octave closest to it inside F1 to F3, so a note heard an octave out still counts. Neither ever asks for,
-    or accepts, a note above F3 as it sounds (written F4);
+    *(nearest neighbor)*), and *nearest chord tone*: the same with the seventh allowed too. They measure from the note before by note name, reading each note in the octave closest to it inside F1 to A4, so a note heard an octave out still counts. Neither ever asks for,
+    or accepts, a note above A4 as it sounds (written A5);
   - *(any)*: not judged.
 - Picking a drill fills in the boxes. Changing a box changes what the next take is judged on straight away. Type a
   name and press **Save as new** to keep the boxes as a drill of your own, or **Update** to save the boxes and the
@@ -115,11 +115,11 @@ latency calibration, note detection and timing report.
     and *half step down* (½↓), measured from the note just before. A scale step is the next note that way in any
     scale the chord fits.
   - A chord-tone or triad line that runs out of room may turn round: when the next such note that way would be
-    below F1 or above F3, one the other way is accepted.
+    below F1 or above A4, one the other way is accepted.
 - **How notes are written.** Each note is spelled to fit the chord it is played over, counting letters from the
   chord's root as the symbol spells it: E♭ G B♭ D♭ over E♭7, D♯ and F♯ over B7, C♭ as the third of A♭m7. Where
   that would need a double sharp or double flat, the plain name is used. When the pitch reader is unsure which
-  octave a note was in (the same note an octave away scored nearly as well), or reads it outside F1 to F3, the
+  octave a note was in (the same note an octave away scored nearly as well), or reads it outside F1 to A4, the
   note is placed in the octave nearest the last three notes.
 - **4 bars.** The third choice beside *1 bar* and *2 bars*: four rows of boxes that come round again through the
   exercise. Switching to it starts Bars 3 and 4 as Bars 1 and 2 with every up and down swapped (above for below,
@@ -245,7 +245,7 @@ it open. The Progress card always sits below the score.
    - **MIDI** — any connected keyboard/controller (Chrome / Edge). Exact timing and pitch.
    - **Type notes** — type the note names on the computer keyboard: A to G for the natural, Shift + letter for
      the sharp, Alt + letter for the flat. A typed note has no octave, so the first goes in the lowest octave of
-     the range (F1 to F3) and each one after that in the octave closest to the note before. Press on the note,
+     the range (F1 to A4) and each one after that in the octave closest to the note before. Press on the note,
      hold, release at the end of its value; it works in step mode as well. While a take or step mode is running
      this way the app's N, L, R and T shortcuts are off (Esc still stops) and the browser's Alt shortcuts are
      cancelled.
