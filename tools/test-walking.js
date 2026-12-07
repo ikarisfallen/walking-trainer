@@ -451,5 +451,29 @@ const twoHalves = thin(twoPerBar, 8);
 check('half notes with two chords in the bar: each chord uses box 1', W.analyse(twoHalves, take('D3 Db3 F3 B2 F2 B3'), { rules: ['3', '1', '5', '7'] }).beats.map((b) => b.slot), [0, 0, 0, 0, 0, 0]);
 check('and is scored against it', score(twoHalves, 'D3 Db3 F3 B2 F2 B3', ['3', '1', '5', '7']), '6/6');
 
+console.log('-- chords to work on');
+{
+  const mem = {}; globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  require('../js/speed.js'); require('../js/chords.js');
+  const C = globalThis.RP.chords;
+  check('which rules ask for a note of the chord', ['1', '3', 'tone', 'near', 'ctu', 'd10', 'any', 'chrom', '2', 'tca', 'lsu'].map(C.asksChord), [true, true, true, true, true, true, false, false, false, false, false]);
+  const r = W.analyse(one, take('D3 F3 A3 C4  G3 A3 B3 D4'), { rules: ['1', 'tone', 'any', 'chrom'] });
+  check('each mark carries the rule its box asked for', [r.marks[0].rule, r.marks[1].rule, r.marks[2], r.marks[3].rule], ['1', 'tonen', undefined, 'chrom']);
+  check('a direction rule missed on a chord tone still shows the chord was known', [C.knew('ctu', { chordTone: true }, false), C.knew('ctu', { chordTone: false }, false), C.knew('tru', { r35: false, chordTone: true }, false), C.knew('3', { chordTone: true }, false)], [true, false, false, false]);
+  const B9 = { label: 'B°9', root: 11, tones: [3, 6, 9] }, ES = { label: 'E7sus', root: 4, tones: [5, 7, 10] }, DM = { label: 'Dm7', root: 2, tones: [3, 7, 10] };
+  [0, 0, 1, 0, 0].forEach((ok) => C.add(Object.assign({ ok: !!ok }, B9)));
+  [1, 1, 1, 1, 1, 1].forEach((ok) => C.add(Object.assign({ ok: !!ok }, DM)));
+  C.add(Object.assign({ ok: false }, ES));
+  check('a bare root is not filed', C.add({ label: 'C', root: 0, tones: [], ok: false }), false);
+  const rows = C.rows();
+  check('weakest lately first', rows.map((x) => x.quality), ['7sus', '°9', 'm7']);
+  check('weak needs four answers and under three in four right', rows.map((x) => x.weak), [false, true, false]);
+  check('the counts', [rows[1].n, rows[1].ok, rows[1].recentOk, rows[1].recentN, rows[1].worst.label], [5, 1, 1, 5, 'B°9']);
+  check('the notes of B°9: 1 ♭3 ♭5 and the diminished seventh, with the 9 from the symbol', C.notesOf(B9).map((o) => o.name + ':' + o.deg + (o.ext ? '*' : '')), ['B:1', 'D:♭3', 'F:♭5', 'A♭:°7', 'C♯:9*']);
+  check('the notes of E7sus: the fourth in place of the third', C.notesOf(ES).map((o) => o.name + ':' + o.deg), ['E:1', 'A:4', 'B:5', 'D:♭7']);
+  check('the card names the chord and its notes', ['B°9', '<b>D</b>', 'data-tones="3,6,9"'].map((t) => C.cardHtml(B9, 'x').includes(t)), [true, true, true]);
+  check('no card without chord tones', C.cardHtml({ label: 'C', root: 0, tones: [] }), '');
+}
+
 console.log(bad ? `${bad} problem(s)` : 'all walking checks passed');
 process.exit(bad ? 1 : 0);

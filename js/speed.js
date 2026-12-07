@@ -97,4 +97,4 @@
   }
 
   RP.speed = { add, all, clear, rows, chordParts, render, PLACES, LIMIT_MS };
-})(window.RP = window.RP || {});
+})(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

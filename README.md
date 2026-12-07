@@ -21,6 +21,17 @@ latency calibration, note detection and timing report.
 - **Again and Start from the bass.** After a timed take on the microphone (Step Mode off), playing a D presses
   *Again* and playing a G presses *Start*, in any octave. A line above the score says so while the app is
   listening: from a second after the report appears until the next take starts, and not during a playback.
+- **Chords to work on.** Every heard beat whose box asks for a note of the chord (the root, third, fifth or
+  seventh, a chord tone, a triad note, the nearest or next chord tone, a double stop) is filed under its kind of
+  chord (m7, 7, ø7, sus …), in timed takes and in Step Mode (there: right at the first try or not). Approach
+  notes, scale steps and *any* are not counted, nor are beats where nothing was heard; a direction rule missed on
+  a good chord tone counts as knowing the chord. The *Chords to work on* list under the report shows each kind,
+  weakest first, by its last 20 answers; a kind is marked red once it has four answers with fewer than three in
+  four right. A row opens the **chord card** of the chord of that kind missed most: its notes on a staff with
+  their degrees, the same in words, and the scale. After a timed take the report shows the card of every chord
+  missed twice or more in that take (up to three). Tapping any chord symbol on the score opens its card. The
+  song data holds the third (or fourth of a sus chord), fifth and seventh or sixth; a 9, 11 or 13 in the symbol
+  is added to the card in grey. Kept in this browser only (`walking-trainer:chords`); *Clear* forgets it.
 - **Building a drill.** The drill is drawn under the picker as a strip of slash notes, one for each beat that has
   a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
   strip is the list of rules, each with its mark and its name, in a box that scrolls: tap a note, then tap its

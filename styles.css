@@ -426,3 +426,33 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* After a take: the line above the score that says which notes on the bass press Again and Start. */
 .cmd-hint { margin: 0; padding: 5px 12px; font-size: .82rem; text-align: center; background: var(--accent-weak); color: var(--text); }
 .cmd-hint b { color: var(--accent); }
+
+/* Chords to work on: the list, and the chord card (its notes on a staff and in words). */
+.weak-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.weak-item { border-top: 1px solid var(--border); }
+.weak-row { display: grid; grid-template-columns: 5.5em 1fr auto auto; align-items: center; gap: 10px; width: 100%; padding: 9px 2px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.weak-row b { font-family: Georgia, serif; font-size: 1.05rem; }
+.weak-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.weak-bar i { display: block; height: 100%; background: var(--good); }
+.weak-item.weak .weak-bar i { background: var(--bad); }
+.weak-num { font-size: .85rem; }
+.weak-item.weak .weak-num { color: var(--bad); font-weight: 600; }
+.weak-all { font-size: .78rem; color: var(--muted); }
+.chord-card { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.chord-card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.chord-card-head b { font-family: Georgia, serif; font-size: 1.25rem; }
+.chord-card-head span { font-size: .82rem; color: var(--muted); }
+.chord-card-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 6px; }
+.chord-card-staff { background: #fff; border-radius: 8px; padding: 0 6px; line-height: 0; max-width: 100%; overflow-x: auto; }
+.chord-card-text p { margin: 6px 0 0; font-size: .85rem; }
+.chord-card-text .muted { color: var(--muted); }
+.chord-card-notes { border-collapse: separate; border-spacing: 4px 0; }
+.chord-card-notes td { text-align: center; min-width: 2.4em; padding: 4px 6px; border-radius: 8px; background: var(--accent-weak); }
+.chord-card-notes td b { display: block; font-size: 1.05rem; }
+.chord-card-notes td span { display: block; font-size: .78rem; color: var(--muted); }
+.chord-card-notes td.ext { background: var(--surface-2); }
+.chord-card-notes td.ext b { font-weight: 500; color: var(--muted); }
+.paper .vf-chordsym[data-label] { cursor: pointer; }
+.chord-pop { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; width: min(440px, calc(100vw - 20px)); box-sizing: border-box; padding: 4px 34px 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.chord-pop .chord-card { border: 0; padding: 6px 2px; margin: 0 0 6px; }
+.chord-pop-x { position: absolute; top: 4px; right: 6px; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer; }

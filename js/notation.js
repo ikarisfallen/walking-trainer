@@ -54,7 +54,7 @@
     const chordsIn = Array.from({ length: measures }, () => []);
     for (const c of pattern.chords || []) {
       const m = Math.floor(c.start / meter.units + 1e-9);
-      if (m >= 0 && m < measures) chordsIn[m].push({ pos: c.start - m * meter.units, label: c.label });
+      if (m >= 0 && m < measures) chordsIn[m].push({ pos: c.start - m * meter.units, label: c.label, root: c.root, tones: c.tones || [] });
     }
     const sectionOf = (m) => pattern.bars && pattern.bars[m] && pattern.bars[m].section;
     const lane = !!(review && !review.noLane); // the timing lane under each stave
@@ -302,7 +302,13 @@
       ctx.save();
       ctx.setFont('Georgia', 15, 'bold');
       ctx.setFillStyle('#000');
-      for (const c of chordsIn[m]) ctx.fillText(c.label, sx(c.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift);
+      // Each symbol sits in its own group carrying the chord, so the app can open its chord card on a click.
+      for (const c of chordsIn[m]) {
+        const g = ctx.openGroup('chordsym');
+        ctx.fillText(c.label, sx(c.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift);
+        ctx.closeGroup();
+        if (g && g.setAttribute && c.root !== null && c.root !== undefined && c.tones.length) { g.setAttribute('data-label', c.label); g.setAttribute('data-root', c.root); g.setAttribute('data-tones', c.tones.join(',')); }
+      }
       // Step mode: the note to aim for, written over the chord that is coming up.
       if (review && review.target && review.target.measure === m) {
         ctx.setFont('Arial', 12, 'bold');

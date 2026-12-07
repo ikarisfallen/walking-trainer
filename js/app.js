@@ -1159,6 +1159,10 @@
     }
     // Answer speed: the time from the note before being accepted to this one, filed under the chord it belongs to
     // (an approach note under the chord it leads into). The first note and a note taken back are not timed.
+    if (!st.redo) {
+      const info = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), ch = info && info.place !== 'into' && RP.chords.asksChord(info.rule) ? chordAt(run.pat, run.pat.events[info.at]) : null;
+      if (ch) RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok: st.tries === 0 }); // chords to work on: right at the first try or not
+    }
     const nowMs = performance.now();
     if (st.since !== null && !st.redo && RP.speed) {
       const info = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), ch = info && chordAt(run.pat, run.pat.events[info.at]);
@@ -1484,6 +1488,18 @@
     Object.assign(rep, { timing: tm, input: r.input, capture: r.capture, played, rawOnsets: r.rawOnsets, pat: r.pat }, feelStats(rep, r.pat, tm));
     const dnow = currentDrill(); // judged on the four boxes as they stand, whether or not they have been saved
     rep.walk = RP.walking.analyse(r.pat, rep.results, dnow.special ? { special: dnow.id, name: dnow.name } : { rules: settings.rules, name: dnow.name + (rulesChanged(dnow) ? ' (changed)' : '') });
+    // Chords to work on: every heard beat whose box asked for a note of the chord is filed under that chord
+    // (RP.chords). rep.chordMiss lists the chords missed in this take, most missed first, for the report's cards.
+    const tally = new Map(), beatAt = new Map(rep.walk.beats.map((b) => [b.index, b]));
+    for (const [i, mk] of Object.entries(rep.walk.marks)) {
+      const b = beatAt.get(+i), ch = b && chordAt(r.pat, r.pat.events[+i]);
+      if (!mk.rule || !RP.chords.asksChord(mk.rule) || !b || b.midi === null || !b.known || !ch || !(ch.tones || []).length) continue;
+      const ok = RP.chords.knew(mk.rule, b, mk.ok), key = String(ch.label).split('/')[0];
+      RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok });
+      const t = tally.get(key) || { chord: ch, n: 0, miss: 0 }; t.n++; if (!ok) t.miss++; tally.set(key, t);
+    }
+    rep.chordMiss = [...tally.values()].filter((t) => t.miss >= 2).sort((p, q) => q.miss / q.n - p.miss / p.n || q.miss - p.miss);
+    drawWeak();
     lastTake = rep;
     cmdListen();
     $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
@@ -1603,6 +1619,9 @@
       const seen = new Set(), shown = misses.filter((x) => { const k = d.perBar ? x.b.measure : x.b.index; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
       if (shown.length) h += '<ul>' + shown.map((x) => `<li>${d.perBar ? 'Bar ' + RP.notation.barNumber(pat, x.b.measure) : where(x.b).replace(/^b/, 'B')}: ${esc(x.why)}.</li>`).join('') + '</ul>' + (misses.length > shown.length && d.id !== 'fresh' ? `<p class="muted">…and ${misses.length - shown.length} more. Red noteheads show them all; hover for the reason.</p>` : '');
     }
+    if (rep.chordMiss && rep.chordMiss.length) {
+      h += '<h3>Chords to look at</h3>' + rep.chordMiss.slice(0, 3).map((t) => RP.chords.cardHtml(t.chord, `${t.miss} of ${t.n} beats missed the chord in this take`)).join('');
+    }
     const arr = Object.entries(f.arrivals).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ');
     h += '<h3>The line</h3><ul>'
       + `<li>Heard a pitch on ${f.heard} of ${f.beats} beats.</li>`
@@ -1630,6 +1649,7 @@
       $('stats').innerHTML = only.map(([k, v, big]) => `<span class="stat${big ? ' big' : ''}"><b>${v}</b> ${k}</span>`).join('');
       $('insight').textContent = '';
       $('walk-report').innerHTML = walkHtml(rep);
+      RP.chords.fill($('walk-report'));
       return;
     }
     const stats = [
@@ -1688,12 +1708,51 @@
     if (rep.rootsChecked && rep.rootsRight < rep.rootsChecked) tips.push(`Wrong root on ${rep.rootsChecked - rep.rootsRight} note${rep.rootsChecked - rep.rootsRight > 1 ? 's' : ''}.`);
     $('insight').textContent = tips.join(' ');
     $('walk-report').innerHTML = walkHtml(rep);
+    RP.chords.fill($('walk-report'));
 
     const best = Math.max(...takes);
     $('takes').innerHTML = 'Takes: ' + takes
       .map((s, i) => (s === best ? `<b>${i + 1}: ${s}%</b>` : `${i + 1}: ${s}%`))
       .join(' · ');
   }
+
+  /* ---------------- chords to work on ---------------- */
+
+  // The list under the score: every kind of chord met so far, weakest lately first. A row opens the card of the
+  // chord of that kind that was missed most.
+  let weakOpen = null;
+  function drawWeak() {
+    const rows = RP.chords.rows(), box = $('weak-list'), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    $('weak-clear').classList.toggle('hidden', !rows.length);
+    if (!rows.length) { box.innerHTML = '<p class="muted">Nothing yet. Play a drill that asks for chord tones (the root, third, fifth or seventh, a chord tone, the nearest one …): every such beat is filed under its kind of chord, and the kinds you miss most are listed here.</p>'; return; }
+    box.innerHTML = rows.map((r) => {
+      const open = weakOpen === r.quality && r.worst;
+      return `<div class="weak-item${r.weak ? ' weak' : ''}"><button class="weak-row" data-q="${esc(r.quality)}" aria-expanded="${!!open}" title="Show the chord of this kind you missed most">`
+        + `<b>${esc(r.quality)}</b><span class="weak-bar"><i style="width:${Math.round(100 * r.rate)}%"></i></span><span class="weak-num">${r.recentOk} of the last ${r.recentN} right</span><span class="weak-all">${r.n} in all</span></button>`
+        + (open ? RP.chords.cardHtml(r.worst, 'the one of this kind you missed most') : '') + '</div>';
+    }).join('');
+    RP.chords.fill(box);
+  }
+  $('weak-list').addEventListener('click', (ev) => {
+    const row = ev.target.closest('.weak-row'); if (!row) return;
+    weakOpen = weakOpen === row.dataset.q ? null : row.dataset.q;
+    drawWeak();
+  });
+  $('weak-clear').onclick = () => { if (confirm('Forget which chords were missed?')) { RP.chords.clear(); weakOpen = null; drawWeak(); } };
+
+  // A chord symbol on the score opens its card; a click anywhere else, or Esc, closes it.
+  const closeChordPop = () => $('chord-pop').classList.add('hidden');
+  $('paper').addEventListener('click', (ev) => {
+    const g = ev.target.closest ? ev.target.closest('.vf-chordsym') : null;
+    if (!g || !g.dataset.label) return;
+    ev.stopPropagation();
+    $('chord-pop-body').innerHTML = RP.chords.cardHtml({ label: g.dataset.label, root: +g.dataset.root, tones: g.dataset.tones.split(',').map(Number) });
+    $('chord-pop').classList.remove('hidden');
+    RP.chords.fill($('chord-pop-body'));
+  });
+  $('chord-pop-x').onclick = closeChordPop;
+  document.addEventListener('click', (ev) => { if (!$('chord-pop').classList.contains('hidden') && !$('chord-pop').contains(ev.target)) closeChordPop(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeChordPop(); });
 
   /* ---------------- keyboard, resize, meter ---------------- */
 
@@ -1771,6 +1830,7 @@
   syncUI();
   newPattern();
   drawProgress();
+  drawWeak();
   RP.audio.getCtx(); // start loading the piano now, so it's ready for the first play
   refreshInputs();
 })(window.RP = window.RP || {});
