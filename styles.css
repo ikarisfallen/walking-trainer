@@ -397,11 +397,15 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .rule-short-row .seg { flex: 0 0 auto; }
 .rule-short-row .seg button { padding: 4px 10px; font-size: .82rem; white-space: nowrap; }
 .rule-cap { margin: 0 0 6px; min-height: 1.3em; font-size: .8rem; color: var(--muted); }
-.rule-chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-.rule-chip { min-height: 34px; padding: 4px 6px; font-weight: 700; white-space: nowrap; }
-.rule-chips-wide { display: flex; flex-wrap: wrap; gap: 5px; }
-.rule-chips-wide .rule-chip { font-weight: 600; white-space: normal; text-align: left; }
-.rule-more-btn { display: inline-block; margin: 8px 0 2px; }
+.rule-list { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-2); border-radius: 10px; padding: 4px; }
+.rule-list.off { opacity: .4; }
+.rule-item { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 6px; width: 100%; min-height: 36px; padding: 5px 8px; border: 0; border-left: 3px solid transparent; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+.rule-item-mark { font: 700 14px Arial, sans-serif; color: var(--accent); white-space: nowrap; }
+.rule-item:hover:not(:disabled) { background: var(--accent-weak); }
+.rule-item.current { background: var(--accent-weak); border-left-color: var(--accent); border-radius: 0 6px 6px 0; font-weight: 700; }
+.rule-item.active { background: var(--accent); color: #fff; }
+.rule-item.active .rule-item-mark { color: #fff; }
+.rule-list .rule-group { margin: 6px 8px 2px; }
 .rule-group { margin: 8px 0 4px; font-size: .72rem; font-weight: 700; color: var(--muted); }
 .rule-dot { margin: 0 0 0 6px; vertical-align: -2px; width: 13px; height: 13px; accent-color: var(--accent); cursor: pointer; }
 .rule-info { margin-left: 5px; font-size: .85em; color: var(--accent); cursor: help; }

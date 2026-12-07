@@ -16,9 +16,9 @@ latency calibration, note detection and timing report.
 - The written exercise is otherwise fixed. The rhythm generator's options are hidden.
 - **Building a drill.** The drill is drawn under the picker as a strip of slash notes, one for each beat that has
   a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
-  strip are the rules as chips: tap a rule, then tap every note that should use it. Tapping a note first and then
-  a rule also works. The twelve most used rules are always shown; *More rules* opens the rest under their
-  headings. *Rule for beat 2 of 2-chord bars* (under the strip) is a switch, Beat 2 or Beat 4: when a bar has two
+  strip is the list of rules, each with its mark and its name, in a box that scrolls: tap a note, then tap its
+  rule. The note stays selected and its rule is highlighted in the list. Tapping a rule with no note selected
+  selects the rule instead, and every note tapped after that gets it, until the rule is tapped again. *Rule for beat 2 of 2-chord bars* (under the strip) is a switch, Beat 2 or Beat 4: when a bar has two
   chords, each chord plays Beat 1's rule and then the rule of that beat. Beat 4 is the default. It applies to
   the whole drill and replaces the dots described below. With 2 or 1 notes per bar the strip shows half or whole notes and only the beats that have one; the
   rules of the other beats are kept.
