@@ -325,7 +325,7 @@ main { min-width: 0; }
 }
 
 /* The four rules of the drill, one per beat, and the controls for saving drills. */
-.drill-build { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.drill-build { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; width: 100%; box-sizing: border-box; }
 .rule-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .rule-row label { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 600; color: var(--muted); }
 .rule-row select { min-width: 0; width: 100%; }
@@ -375,6 +375,38 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .sp-maps { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
 .sp-map { overflow-x: auto; max-width: 100%; }
 /* The dot beside Beats 2, 3 and 4: which of them a two-beat chord uses for its second beat. */
+/* The drill as a strip of slash notes, with the rule chips under it. */
+.rule-row { display: block; }
+.rule-strip { display: grid; row-gap: 6px; margin: 4px 0 6px; }
+.rule-strip.b1 { grid-template-columns: minmax(0, 1fr); }
+.rule-strip.b2, .rule-strip.b4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 700px) and (max-width: 1199px) { .rule-strip.b4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rule-strip.off { opacity: .4; }
+.rule-bar { display: grid; position: relative; border-right: 2px solid var(--text); padding: 0 1px; }
+.rule-strip.b1 .rule-bar, .rule-strip.b2 .rule-bar:nth-child(odd), .rule-strip.b4 .rule-bar:nth-child(odd) { border-left: 2px solid var(--text); }
+@media (min-width: 700px) and (max-width: 1199px) { .rule-strip.b4 .rule-bar:nth-child(odd) { border-left: 0; } .rule-strip.b4 .rule-bar:first-child { border-left: 2px solid var(--text); } }
+.rule-bar-lab { position: absolute; left: 5px; top: 0; font-size: .68rem; font-weight: 600; color: var(--muted); pointer-events: none; }
+.rule-note { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; padding: 14px 0 0 5px; border: 2px solid transparent; border-radius: 6px; background: none; color: var(--text); cursor: pointer; font: inherit; }
+.rule-strip.b1 .rule-note { padding-top: 4px; }
+.rule-note:hover:not(:disabled) { background: var(--accent-weak); }
+.rule-note.sel { border-color: var(--accent); background: var(--accent-weak); }
+.rule-mark { height: 18px; font: 700 13px Arial, sans-serif; color: var(--accent); white-space: nowrap; }
+.rule-short { height: 12px; font-size: 10px; line-height: 12px; color: var(--muted); white-space: nowrap; }
+.rule-strip:not(.two) .rule-short { display: none; }
+.rule-strip:not(.two) .rule-note { padding-bottom: 6px; }
+.rule-note.chord2 { border-left: 1px dashed var(--muted); border-radius: 0 6px 6px 0; }
+.rule-note.fixed { cursor: default; }
+.rule-note.fixed:hover:not(:disabled) { background: none; }
+.rule-strip.two .rule-note:not(.fixed) .rule-short { color: var(--accent); font-weight: 700; }
+.rule-view { align-self: flex-start; margin-bottom: 2px; }
+.rule-view button { padding: 4px 10px; font-size: .78rem; white-space: nowrap; }
+.rule-cap { margin: 0 0 6px; min-height: 1.3em; font-size: .8rem; color: var(--muted); }
+.rule-chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.rule-chip { min-height: 34px; padding: 4px 6px; font-weight: 700; white-space: nowrap; }
+.rule-chips-wide { display: flex; flex-wrap: wrap; gap: 5px; }
+.rule-chips-wide .rule-chip { font-weight: 600; white-space: normal; text-align: left; }
+.rule-more-btn { display: inline-block; margin: 8px 0 2px; }
+.rule-group { margin: 8px 0 4px; font-size: .72rem; font-weight: 700; color: var(--muted); }
 .rule-dot { margin: 0 0 0 6px; vertical-align: -2px; width: 13px; height: 13px; accent-color: var(--accent); cursor: pointer; }
 .rule-info { margin-left: 5px; font-size: .85em; color: var(--accent); cursor: help; }
 /* Step mode toggle under the drill's rules. */

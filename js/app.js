@@ -99,34 +99,18 @@
       $('song').append(o);
     }
     $('song').onchange = () => { settings.song = $('song').value; changed(true); };
-    // One dropdown per beat. Picking a drill fills them in; changing one changes what the next take is judged on.
-    // Sixteen of them, four bars' worth: a one-bar drill shows the first four, a two-bar drill eight.
-    for (let i = 0; i < 16; i++) {
-      if (i % 4 === 0) { const head = document.createElement('div'); head.className = 'rule-bar-head' + (i >= 8 ? ' bar34' : i ? ' bar2' : ''); head.textContent = 'Bar ' + (i / 4 + 1); $('rule-row').append(head); }
-      const lab = document.createElement('label'), sel = document.createElement('select');
-      if (i >= 4) lab.className = i >= 8 ? 'bar34' : 'bar2';
-      lab.textContent = 'Beat ' + (i % 4 + 1); sel.id = 'rule-' + i;
-      sel.setAttribute('aria-label', `Rule for bar ${Math.floor(i / 4) + 1}, beat ${i % 4 + 1}`);
-      // A dot beside Beats 2, 3 and 4: the box the second beat of a two-beat chord uses in this bar of the drill.
-      if (i % 4 > 0) {
-        const head = document.createElement('span'), dot = document.createElement('input');
-        dot.type = 'radio'; dot.name = 'short-' + Math.floor(i / 4); dot.id = 'short-' + i; dot.className = 'rule-dot';
-        dot.title = `When a bar has two chords, the second beat of each chord uses this rule (Beat ${i % 4 + 1}). A chord lasting three beats uses Beat 1, Beat 2, then this one.`;
-        dot.setAttribute('aria-label', `Bar ${Math.floor(i / 4) + 1}: two-beat chords use Beat 1 then Beat ${i % 4 + 1}`);
-        dot.onchange = () => { const n = RP.walking.barsIn(settings.rules) * 4, bar = Math.floor(i / 4); if (bar < n / 4) settings.rules[n + bar] = 's' + (i % 4 + 1); changed(false); };
-        head.append(lab.firstChild, dot);
-        if (i % 4 === 3) { const info = document.createElement('span'); info.className = 'rule-info'; info.textContent = 'ⓘ'; info.tabIndex = 0; info.title = 'The dot picks the rule used by the second beat of a chord that lasts only two beats: Beat 2, Beat 3 or Beat 4. Beat 4 suits rules that lead into the next chord. A chord lasting three beats uses Beat 1, Beat 2 and the dotted one.'; info.setAttribute('aria-label', info.title); head.append(info); }
-        lab.append(head);
-      }
-      let group = null;
-      RP.walking.RULES.forEach(([v, t, g]) => {
-        const o = document.createElement('option'); o.value = v; o.textContent = RP.walking.HINT[v] ? `${RP.walking.HINT[v]}  ${t}` : t; // the mark step mode writes over the beat
-        if (!g) { sel.append(o); return; }
-        if (!group || group.label !== g) { group = document.createElement('optgroup'); group.label = g; sel.append(group); }
-        group.append(o);
-      });
-      sel.onchange = () => { if (i < RP.walking.barsIn(settings.rules) * 4) settings.rules[i] = sel.value; changed(false); };
-      lab.append(sel); $('rule-row').append(lab);
+    // The drill is drawn as a strip of slash notes, one per beat that has a note, with its rule's mark above it.
+    // Under it are the rules as chips: pick one, then tap every note that should use it. See drawRules().
+    {
+      const view = document.createElement('div');
+      view.id = 'rule-view'; view.className = 'seg rule-view'; view.setAttribute('role', 'group'); view.setAttribute('aria-label', 'Which kind of bar the strip shows');
+      [['1', 'One chord per bar'], ['2', 'Two chords per bar']].forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = t; b.onclick = () => { twoView = v === '2'; picked = -1; syncDrill(); }; view.append(b); });
+      $('rule-row').append(view);
+      const strip = document.createElement('div'), cap = document.createElement('p'), chips = document.createElement('div'), more = document.createElement('button'), rest = document.createElement('div');
+      strip.id = 'rule-strip'; cap.id = 'rule-cap'; cap.className = 'rule-cap'; cap.setAttribute('role', 'status'); chips.id = 'rule-chips'; chips.className = 'rule-chips';
+      more.id = 'rule-more-btn'; more.className = 'link rule-more-btn'; more.type = 'button'; rest.id = 'rule-more'; rest.className = 'rule-more';
+      more.onclick = () => { settings.rulesMore = !settings.rulesMore; changed(false); };
+      $('rule-row').append(strip, cap, chips, more, rest);
     }
     // One bar, two or four. Going to two starts the second bar as a copy of the first. Going to four starts bars 3
     // and 4 as bars 1 and 2 with every up and down swapped (above for below, and so on), so a line that climbs for
@@ -356,6 +340,77 @@
     changed(false); setStatus('Drill deleted.');
   }
 
+  // The drill builder. brush is the rule chip that is selected (null for none); picked is a note tapped while no chip
+  // was selected. twoView shows the strip as a bar with two chords is judged: each chord's first note uses Beat 1's
+  // rule and its second note the rule of Beat 2, 3 or 4, which tapping that note steps through (one choice per bar). Tapping a note with a chip selected gives it that rule; tapping a chip
+  // with a note picked gives that note the rule, and the chip stays selected for the next notes.
+  const PRIMARY = ['any', '1', '3', '5', '7', 'tonen', 'triadn', 'ctu', 'ctd', 'lsu', 'lsd', 'chrom'];
+  const DEGREE = { 1: 'root', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh' };
+  const SLASH = '<line x1="4" y1="30" x2="14" y2="20" stroke="currentColor" stroke-width="5"/><line x1="15" y1="22" x2="15" y2="2" stroke="currentColor" stroke-width="1.5"/>';
+  const HOLLOW = '<polygon points="2,31 6,31 16,21 16,19 12,19 2,29" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+  const GLYPH = { 4: SLASH, 2: HOLLOW + '<line x1="16" y1="20" x2="16" y2="2" stroke="currentColor" stroke-width="1.5"/>', 1: HOLLOW };
+  const ruleMark = (r) => (/^[1-7]$/.test(r) ? r : r === 'any' ? '?' : (RP.walking.HINT[r] || r).replace('◾', '■')); // the black emoji square cannot be seen on a dark page
+  const ruleName = (r) => (r === 'any' ? 'anything' : DEGREE[r] ? 'the ' + DEGREE[r] : (RP.walking.RULES.find((x) => x[0] === r) || [0, r])[1]);
+  let brush = null, picked = -1, twoView = false;
+  function applyRule(i, code) { settings.rules[i] = code; changed(false); }
+  function drawRules(d, nBars, shorts) {
+    const per = notesPer(), off = !!d.special, strip = $('rule-strip');
+    if (picked >= nBars * 4 || off) picked = -1;
+    const two = twoView && per === 4 && !off;
+    $('rule-view').classList.toggle('hidden', per !== 4 || off);
+    $('rule-view').querySelectorAll('button').forEach((b) => b.classList.toggle('active', (b.dataset.v === '2') === two));
+    strip.className = 'rule-strip b' + nBars + (off ? ' off' : '') + (two ? ' two' : ''); strip.innerHTML = '';
+    for (let bar = 0; bar < nBars; bar++) {
+      const box = document.createElement('div'); box.className = 'rule-bar'; box.style.gridTemplateColumns = `repeat(${per}, minmax(0, 1fr))`;
+      if (nBars > 1) { const lab = document.createElement('span'); lab.className = 'rule-bar-lab'; lab.textContent = 'Bar ' + (bar + 1); box.append(lab); }
+      const short = shorts[bar] === undefined ? 3 : shorts[bar];
+      for (let k = 0; k < 4; k += 4 / per) {
+        // In the two-chord view the notes are: first chord (Beat 1's rule, then the chosen beat's), second chord (the same).
+        const second = two && k % 2 === 1, from = two ? (second ? short : 0) : k;
+        const i = bar * 4 + from, r = settings.rules[i] || 'any', n = document.createElement('button');
+        n.type = 'button'; n.className = 'rule-note' + (!two && i === picked ? ' sel' : '') + (two && k === 2 ? ' chord2' : '') + (two && !second ? ' fixed' : ''); n.disabled = off;
+        n.setAttribute('aria-label', two ? `Bar ${bar + 1}, ${k < 2 ? 'first' : 'second'} chord, ${second ? 'second' : 'first'} note: ${ruleName(r)}, the rule of beat ${from + 1}${second ? '. Tap to use another beat' : ''}` : `Bar ${bar + 1}, beat ${k + 1}: ${ruleName(r)}`);
+        n.innerHTML = `<span class="rule-mark">${ruleMark(r)}</span><svg width="19" height="30" viewBox="0 0 22 34" aria-hidden="true">${GLYPH[per]}</svg><span class="rule-short">${two ? 'beat ' + (from + 1) : ''}</span>`;
+        n.onclick = two ? () => {
+          if (!second) { setStatus('The first note of each chord always uses Beat 1\'s rule.'); return; }
+          settings.rules[nBars * 4 + bar] = 's' + (short >= 3 ? 2 : short + 2); changed(false); // beat 2 → 3 → 4 → 2
+        } : () => { if (brush) applyRule(i, brush); else { picked = picked === i ? -1 : i; syncDrill(); } };
+        box.append(n);
+      }
+      strip.append(box);
+    }
+    const chip = (code, withName) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small rule-chip' + (brush === code ? ' active' : ''); b.disabled = off;
+      b.textContent = withName ? `${ruleMark(code)}  ${ruleName(code)}` : ruleMark(code);
+      b.title = ruleName(code);
+      b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', brush === code ? 'true' : 'false');
+      b.onclick = () => {
+        if (brush === code) { brush = null; syncDrill(); return; }
+        brush = code;
+        if (picked >= 0) { const i = picked; picked = -1; applyRule(i, code); } else { picked = -1; syncDrill(); }
+      };
+      return b;
+    };
+    const chips = $('rule-chips'), rest = $('rule-more'); chips.innerHTML = ''; rest.innerHTML = '';
+    PRIMARY.forEach((c) => chips.append(chip(c, false)));
+    chips.classList.toggle('hidden', two); $('rule-more-btn').classList.toggle('hidden', two);
+    const open = !two && (!!settings.rulesMore || (brush && !PRIMARY.includes(brush)));
+    $('rule-more-btn').textContent = open ? 'Fewer rules ▴' : 'More rules ▾'; $('rule-more-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    rest.classList.toggle('hidden', !open);
+    if (open) {
+      let group = null, row = null;
+      RP.walking.RULES.filter(([v]) => !PRIMARY.includes(v)).forEach(([v, , g]) => {
+        if (g !== group) { group = g; const h = document.createElement('div'); h.className = 'rule-group'; h.textContent = g; row = document.createElement('div'); row.className = 'rule-chips-wide'; rest.append(h, row); }
+        row.append(chip(v, true));
+      });
+    }
+    const at = (i) => `Bar ${Math.floor(i / 4) + 1} beat ${i % 4 + 1}`;
+    $('rule-cap').textContent = off ? '' : two ? 'A bar with two chords, as it is judged: each chord gets two notes. The first uses Beat 1\'s rule. Tap a second note to choose whose rule it uses: Beat 2, 3 or 4.'
+      : brush ? `${ruleMark(brush)}  ${ruleName(brush)}. Tap the notes that should use it.`
+        : picked >= 0 ? `${at(picked)}: ${ruleMark(settings.rules[picked])}  ${ruleName(settings.rules[picked])}. Pick a rule below to change it.`
+          : 'Pick a rule below, then tap the notes that should use it.';
+  }
+
   function syncDrill() {
     if (!Array.isArray(settings.customDrills)) settings.customDrills = [];
     if (!settings.drillEdits || typeof settings.drillEdits !== 'object') settings.drillEdits = {};
@@ -366,11 +421,7 @@
     list.forEach((x) => { const o = document.createElement('option'); o.value = x.id; o.textContent = x.name; sel.append(o); });
     sel.value = d.id;
     const nBars = RP.walking.barsIn(settings.rules), shorts = RP.walking.shortBoxes(settings.rules);
-    for (let i = 0; i < 16; i++) {
-      $('rule-' + i).value = (i < nBars * 4 && settings.rules[i]) || 'any'; $('rule-' + i).disabled = !!d.special;
-      if (i % 4 > 0) { $('short-' + i).checked = (shorts[Math.floor(i / 4)] === undefined ? 3 : shorts[Math.floor(i / 4)]) === i % 4; $('short-' + i).disabled = !!d.special; }
-    }
-    $('rule-row').classList.toggle('two', nBars >= 2); $('rule-row').classList.toggle('four', nBars === 4);
+    drawRules(d, nBars, shorts);
     $('drill-bars').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', +b.dataset.v === nBars); b.disabled = !!d.special; });
     if (!nameTyped) $('drill-name').value = d.name;
     $('drill-delete').classList.toggle('hidden', !d.custom);

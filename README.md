@@ -14,6 +14,15 @@ latency calibration, note detection and timing report.
   that started at least two beats earlier, which with half and whole notes is the note before. A 3/4 tune gets
   one dotted half per bar for both 2 and 1.
 - The written exercise is otherwise fixed. The rhythm generator's options are hidden.
+- **Building a drill.** The drill is drawn under the picker as a strip of slash notes, one for each beat that has
+  a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
+  strip are the rules as chips: tap a rule, then tap every note that should use it. Tapping a note first and then
+  a rule also works. The twelve most used rules are always shown; *More rules* opens the rest under their
+  headings. *Two chords per bar* (above the strip, with 4 notes per bar) redraws each bar the way a bar with two
+  chords is judged: two notes for each chord, the first using Beat 1's rule and the second the rule of Beat 2, 3
+  or 4, named under the note. Tap a second note to step through the three; this replaces the dots described
+  below. With 2 or 1 notes per bar the strip shows half or whole notes and only the beats that have one; the
+  rules of the other beats are kept.
 - **Drill** (next to the song picker) chooses what is judged. A drill is four rules, one for each beat of the bar,
   shown in four boxes under the picker. Each box can be:
   - `1 3 5 7 2 4 6`: that degree of the chord sounding on the beat (the chord's own third, fifth and seventh where
