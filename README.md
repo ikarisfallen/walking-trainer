@@ -14,6 +14,9 @@ latency calibration, note detection and timing report.
   that started at least two beats earlier, which with half and whole notes is the note before. A 3/4 tune gets
   one dotted half per bar for both 2 and 1.
 - The written exercise is otherwise fixed. The rhythm generator's options are hidden.
+- **Playback** (a checkbox at the top, on by default). In step mode the finished line is played back with its
+  chords after the last note. With it off the exercise just ends; *Play it again* still plays it, and *Auto*
+  starts the next exercise straight away.
 - **Building a drill.** The drill is drawn under the picker as a strip of slash notes, one for each beat that has
   a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
   strip is the list of rules, each with its mark and its name, in a box that scrolls: tap a note, then tap its
@@ -124,7 +127,7 @@ latency calibration, note detection and timing report.
   Bar 1 and Bar 2, each with its own Beat 1 to 4. Bar 1's rules are used in the first bar of the exercise and every
   second bar after it, Bar 2's in the bars between. Switching to 2 bars starts Bar 2 as a copy of Bar 1; switching
   back keeps Bar 1 only. A saved drill remembers its length.
-- **Step mode** (the checkbox under the rule boxes) takes the tempo away. Press Start and play one note at a time:
+- **Step mode** (the *Step* checkbox at the top) takes the tempo away. Press Start and play one note at a time:
   a note that fits the rule for its beat turns green and the cursor moves on; a note that does not is shown in red
   with the reason, and the cursor waits. There is no metronome and no count-in, and each chord sounds once when
   you reach it (if "hear chords" is on). A leading rule is checked in two halves: the leading note is accepted when
@@ -228,7 +231,7 @@ it open. The Progress card always sits below the score.
    (next to Start), each Start first picks a random song and writes a new
    rhythm on it; with **New rhythm** ticked, it writes a new rhythm on the same
    song (or a new exercise). So you can keep pressing Start for fresh
-   sight-reading. **Try again** (T) records the same pattern again, whatever
+   sight-reading. **Again** (T) records the same pattern again, whatever
    those boxes say. Input can be:
    - **Audio** — pick a mic or USB device (such as a Mustang Micro) under *Audio
      input*, then Calibrate; each input keeps its own latency. Onset detection finds your notes; with *Check root pitch*

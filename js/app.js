@@ -21,7 +21,7 @@
   const TYPE_LOW = 29, TYPE_HIGH = 53; // typed notes sound between F1 and F3
   const DEFAULTS = Object.assign(clone(LEVELS[2]), {
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
-    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, autoNext: false, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
+    drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, autoNext: false, stepPlayback: true, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
     micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, leadVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
@@ -236,6 +236,7 @@
       b.onclick = () => { settings.listenTone = b.dataset.v; changed(false); };
     });
     $('auto-next').onchange = () => { settings.autoNext = $('auto-next').checked; changed(false); };
+    $('step-playback').onchange = () => { settings.stepPlayback = $('step-playback').checked; changed(false); };
     $('rec-new-song').onchange = () => { settings.recNewSong = $('rec-new-song').checked; changed(false); };
     $('rec-new-rhythm').onchange = () => { settings.recNewRhythm = $('rec-new-rhythm').checked; changed(false); };
     $('swing').onchange = () => { settings.swing = +$('swing').value; changed(false); drawProgress(); };
@@ -487,6 +488,7 @@
     $('click-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.clickMode));
     $('listen-tone').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.listenTone));
     $('auto-next').checked = !!settings.autoNext;
+    $('step-playback').checked = settings.stepPlayback !== false;
     $('rec-new-song').checked = settings.recNewSong;
     $('rec-new-rhythm').checked = settings.recNewRhythm;
     $('rec-new-song-label').classList.toggle('hidden', !songMode);
@@ -1181,9 +1183,14 @@
     clearOverlay();
     if (review) { review.target = null; review.hints = null; }
     draw();
-    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. Playing it back; press Start for another go.`);
+    const play = settings.stepPlayback !== false;
+    setStatus(`Done: ${st.notes.length} notes, ${st.wrong === 0 ? 'none of them wrong first' : st.wrong === 1 ? '1 wrong note on the way' : st.wrong + ' wrong notes on the way'}. ${play ? 'Playing it back; press' : 'Press'} Start for another go.`);
     lastStep = { pat: r.pat, step: { notes: st.notes.slice(), uppers: (st.uppers || []).slice() }, input: r.input };
-    stepPlayback(r, true);
+    if (play) { stepPlayback(r, true); return; }
+    // Playback is switched off: let the sound go, and with Auto on start the next exercise after a short breath.
+    if (r.audio) r.audio.stop();
+    setButtons();
+    if (settings.autoNext && settings.stepMode) setTimeout(() => { if (!run && settings.autoNext && settings.stepMode) record(false); }, 700);
   }
 
   // Play the finished step-mode line once more. The first playback's sound was let go when it ended, so this one
