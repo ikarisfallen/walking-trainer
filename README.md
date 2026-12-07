@@ -127,7 +127,7 @@ latency calibration, note detection and timing report.
   Bar 1 and Bar 2, each with its own Beat 1 to 4. Bar 1's rules are used in the first bar of the exercise and every
   second bar after it, Bar 2's in the bars between. Switching to 2 bars starts Bar 2 as a copy of Bar 1; switching
   back keeps Bar 1 only. A saved drill remembers its length.
-- **Step mode** (the *Step* checkbox at the top) takes the tempo away. Press Start and play one note at a time:
+- **Step mode** (the *Step Mode* checkbox at the top) takes the tempo away. Press Start and play one note at a time:
   a note that fits the rule for its beat turns green and the cursor moves on; a note that does not is shown in red
   with the reason, and the cursor waits. There is no metronome and no count-in, and each chord sounds once when
   you reach it (if "hear chords" is on). A leading rule is checked in two halves: the leading note is accepted when
