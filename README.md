@@ -17,6 +17,9 @@ latency calibration, note detection and timing report.
 - **Playback** (a checkbox at the top, on by default). In step mode the finished line is played back with its
   chords after the last note. With it off the exercise just ends; *Play it again* still plays it, and *Auto*
   starts the next exercise straight away.
+- **Again and Start from the bass.** After a timed take on the microphone (Step Mode off), playing a D presses
+  *Again* and playing a G presses *Start*, in any octave. A line above the score says so while the app is
+  listening: from a second after the report appears until the next take starts, and not during a playback.
 - **Building a drill.** The drill is drawn under the picker as a strip of slash notes, one for each beat that has
   a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
   strip is the list of rules, each with its mark and its name, in a box that scrolls: tap a note, then tap its

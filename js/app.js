@@ -1234,6 +1234,7 @@
     }
     if (!pattern) return;
     stop();
+    cmdStop();
     if (settings.stepMode) {
       if (currentDrill().special) { setStatus('Step mode checks one beat at a time, and this drill is judged a bar at a time. Pick another drill, or turn Step mode off.', true); return; }
     }
@@ -1429,6 +1430,34 @@
 
   /* ---------------- report ---------------- */
 
+  // After a timed take on the microphone the bass can work two buttons, so the hands stay on the instrument: a D
+  // (any octave) presses Again, a G presses Start. The microphone is listened to from a second after the report
+  // appears (so the take's last note ringing on is not read) until the next take starts, and not while anything is
+  // being played back. A line above the score says so for as long as it is listening.
+  let cmdOn = false;
+  function cmdStop() {
+    if (!cmdOn) return;
+    cmdOn = false;
+    RP.audio.onMicBlock(null);
+    $('cmd-hint').classList.add('hidden');
+  }
+  function cmdListen() {
+    cmdStop();
+    if (settings.stepMode || settings.input !== 'mic' || !micOpen) return;
+    const c = RP.audio.getCtx(), live = RP.analysis.liveListener(c.sampleRate, settings.sensitivity), from = c.currentTime + 1;
+    cmdOn = true;
+    $('cmd-hint').classList.remove('hidden');
+    RP.audio.onMicBlock((t, data) => {
+      if (!cmdOn) return;
+      const heard = live.push(data, t, false);
+      if (run || c.currentTime < from) return;
+      for (const n of heard) {
+        const pc = ((Math.round(n.midi) % 12) + 12) % 12;
+        if (pc === 2 || pc === 7) { cmdStop(); setStatus(pc === 2 ? 'Heard a D: Again.' : 'Heard a G: Start.'); record(pc === 2); return; }
+      }
+    });
+  }
+
   function analyzeTake(r) {
     const checkPitch = false; // the rhythm app's root check; here the line is judged by RP.walking
     const played = collectPlayed(r, true, true);
@@ -1446,6 +1475,7 @@
     const dnow = currentDrill(); // judged on the four boxes as they stand, whether or not they have been saved
     rep.walk = RP.walking.analyse(r.pat, rep.results, dnow.special ? { special: dnow.id, name: dnow.name } : { rules: settings.rules, name: dnow.name + (rulesChanged(dnow) ? ' (changed)' : '') });
     lastTake = rep;
+    cmdListen();
     $('btn-save-audio').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
     $('btn-heard').classList.toggle('hidden', !(rep.input === 'mic' && rep.capture));
     rep.latencyUsed = settings.latency[r.input] || 0;

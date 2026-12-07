@@ -422,3 +422,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .transport > .btn { padding-left: 8px; padding-right: 8px; }
   .transport > label, .transport > .rec-opts { order: 1; }
 }
+
+/* After a take: the line above the score that says which notes on the bass press Again and Start. */
+.cmd-hint { margin: 0; padding: 5px 12px; font-size: .82rem; text-align: center; background: var(--accent-weak); color: var(--text); }
+.cmd-hint b { color: var(--accent); }
