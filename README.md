@@ -14,8 +14,9 @@ latency calibration, note detection and timing report.
   that started at least two beats earlier, which with half and whole notes is the note before. A 3/4 tune gets
   one dotted half per bar for both 2 and 1.
 - The written exercise is otherwise fixed. The rhythm generator's options are hidden.
-- **Playback** (a checkbox at the top, on by default). In step mode the finished line is played back with its
-  chords after the last note. With it off the exercise just ends; *Play it again* still plays it, and *Auto*
+- **Playback** (a checkbox at the top, on by default). After a timed take on the microphone your recording is
+  played back straight away with the piano holding the chords, as *Play back take* does. In step mode, where
+  nothing is recorded, the finished line is played back on the Lead sound with its chords after the last note. With it off the exercise just ends; *Play it again* still plays it, and *Auto*
   starts the next exercise straight away.
 - **Again and Start from the bass.** After a timed take on the microphone (Step Mode off), playing a D presses
   *Again* and playing a G presses *Start*, in any octave. A line above the score says so while the app is

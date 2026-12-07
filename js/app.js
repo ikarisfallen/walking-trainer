@@ -823,7 +823,15 @@
     setButtons();
     if (r.mode === 'record') {
       setStatus('Analyzing your take…');
-      setTimeout(() => analyzeTake(r), 30); // let the status paint first
+      // Let the status paint first. Then, with Playback ticked, the take is played back straight away: the recording
+      // itself with the piano holding the chords, the same as the Play back take button. Only a microphone take has
+      // a recording, and one in which nothing was heard is not worth playing.
+      setTimeout(() => {
+        const before = lastTake;
+        analyzeTake(r);
+        const t = lastTake;
+        if (t && t !== before && settings.stepPlayback !== false && t.input === 'mic' && t.capture && t.played && t.played.length && !run) { setStatus('Playing your take back.'); replay(false); }
+      }, 30);
     }
     else if (r.mode === 'calibrate') finishCalibration(r);
     else setStatus('');

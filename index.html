@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796610046">
+  <link rel="stylesheet" href="styles.css?v=1796610957">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f141a">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -23,7 +23,7 @@
       <button id="btn-again" class="btn" title="Record the same pattern again, ignoring Random song and New rhythm (T)">↻ Again</button>
       <label class="click-eighths" title="No tempo and no metronome. Press Start, then play one note at a time: a note that fits the rule for its beat turns green and the cursor moves on; a note that does not stays red until you find one that does."><input type="checkbox" id="step-mode"> Step Mode</label>
       <label class="click-eighths" title="Step mode: when the finished line has been played back, Start is pressed for you, so the next exercise begins on its own. Press Stop to end the chain."><input type="checkbox" id="auto-next"> Auto</label>
-      <label class="click-eighths" title="Step mode: when the last note has been accepted, play the finished line back with its chords. With this off the exercise simply ends (Play it again still works), and Auto starts the next one straight away."><input type="checkbox" id="step-playback"> Playback</label>
+      <label class="click-eighths" title="Play the line back when it is finished. After a timed take that is your own recording with the chords under it (the same as Play back take). In step mode, where nothing is recorded, it is the accepted notes on the Lead sound with their chords. With this off the exercise simply ends, and in step mode Auto starts the next one straight away."><input type="checkbox" id="step-playback"> Playback</label>
       <div class="rec-opts">
         <label class="click-eighths" id="rec-new-song-label" title="Each Start picks a random song and writes a new rhythm on it"><input type="checkbox" id="rec-new-song"> Random song</label>
         <label class="click-eighths hidden" title="Each Start writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
@@ -326,15 +326,15 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796610046"></script>
-  <script src="js/rhythm.js?v=1796610046"></script>
-  <script src="js/notation.js?v=1796610046"></script>
-  <script src="js/audio.js?v=1796610046"></script>
-  <script src="js/analysis.js?v=1796610046"></script>
-  <script src="js/progress.js?v=1796610046"></script>
-  <script src="js/speed.js?v=1796610046"></script>
-  <script src="js/walking.js?v=1796610046"></script>
-  <script src="js/app.js?v=1796610046"></script>
-  <script src="js/pwa.js?v=1796610046"></script>
+  <script src="songs.js?v=1796610957"></script>
+  <script src="js/rhythm.js?v=1796610957"></script>
+  <script src="js/notation.js?v=1796610957"></script>
+  <script src="js/audio.js?v=1796610957"></script>
+  <script src="js/analysis.js?v=1796610957"></script>
+  <script src="js/progress.js?v=1796610957"></script>
+  <script src="js/speed.js?v=1796610957"></script>
+  <script src="js/walking.js?v=1796610957"></script>
+  <script src="js/app.js?v=1796610957"></script>
+  <script src="js/pwa.js?v=1796610957"></script>
 </body>
 </html>
