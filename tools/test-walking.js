@@ -343,7 +343,23 @@ check('the result carries the top note', W.stepCheck(one, [], midi('D3'), D10, m
 check('which beats ask for two notes', [0, 1, 4].map((i) => W.wantsDouble(one, i, D10)), [true, false, true]);
 check('a second note is ignored where the box asks for one', W.stepCheck(one, [midi('D3')], midi('F3'), ['d10', '3', 'any', 'any'], midi('A4')).ok, true);
 check('an approach note before it aims at the root', [step(one, 'D3 F3 E3', 'Ab2', ['d10', 'any', 'any', 'above']), step(one, 'D3 F3 E3', 'C3', ['d10', 'any', 'any', 'above'])], [true, false]);
-check('a timed take checks the root', [score(one, 'D3 F3 E3 C3  G2 B2 D3 F3', D10), score(one, 'F3 F3 E3 C3  G2 B2 D3 F3', D10)], ['2/2', '1/2']);
+// A timed take. Its notes carry `two`: the pair heard at the attack, sounding pitch (what RP.analysis.tenthOver returns).
+const dblTake = (line, pairs) => take(line).map((x, i) => (pairs[i] ? Object.assign(x, { two: { low: midi(pairs[i][0]) - 12, high: midi(pairs[i][1]) - 12 } }) : x));
+const dr = (line, pairs) => W.analyse(one, dblTake(line, pairs), { rules: D10 });
+const tally = (r) => `${r.drill.ok}/${r.drill.total}`;
+const both = dr('D3 E3 F3 Gb3  G3 A3 B3 C4', { 0: ['D3', 'F4'], 4: ['G3', 'B4'] });
+check('a timed take, both notes right: the minor tenth, then the major tenth', [tally(both), both.marks[0].why, both.marks[4].why], ['2/2', 'the root with the third a minor tenth above', 'the root with the third a major tenth above']);
+check('the report has the top note of each', [both.beats[0].upper, both.beats[4].upper, both.beats[1].upper], [midi('F4'), midi('B4'), null]);
+const single = dr('D3 E3 F3 Gb3  G3 A3 B3 C4', {});
+check('a timed take: only one note heard on a double-stop beat is wrong', [tally(single), single.marks[0].ok, /only one note was heard/.test(single.marks[0].why)], ['0/2', false, true]);
+const wrongTop = dr('D3 E3 F3 Gb3  G3 A3 B3 C4', { 0: ['D3', 'Gb4'], 4: ['G3', 'B4'] });
+check('a timed take: the wrong top note', [tally(wrongTop), wrongTop.marks[0].why], ['1/2', 'the top note is a major tenth above the root; the third is a minor tenth above']);
+const wrongLow = dr('E3 E3 F3 Gb3  G3 A3 B3 C4', { 0: ['E3', 'G4'], 4: ['G3', 'B4'] });
+check('a timed take: the low note is not the root', [tally(wrongLow), wrongLow.marks[0].ok], ['1/2', false]);
+const readTop = W.analyse(one, take('F4 E3 F3 Gb3  G3 A3 B3 C4').map((x, i) => (i === 0 ? Object.assign(x, { two: { low: midi('D3') - 12, high: midi('F4') - 12 } }) : x)), { rules: D10 });
+check('when the reader caught the top note, the beat is still the pair', [readTop.beats[0].midi, readTop.beats[0].upper, readTop.marks[0].ok], [midi('D3'), midi('F4'), true]);
+const stray = W.analyse(one, dblTake('D3 E3 F3 Gb3  G3 A3 B3 C4', { 1: ['E3', 'G4'] }), { rules: ['1', 'any', 'any', 'any'] });
+check('a pair heard on a beat that asks for one note is not drawn', stray.beats[1].upper, null);
 check('its mark over the bar', hints(0, D10), '1+10 ? ? ?');
 check('it is in the list of rules', W.RULES.some((r) => r[0] === 'd10') && W.cleanRules(D10)[0], 'd10');
 

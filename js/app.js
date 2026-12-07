@@ -979,6 +979,8 @@
       // A note whose octave the reader is unsure of goes in the octave nearest the few notes before it.
       const placed = [];
       played.forEach((p) => { p.midi = p.pitch ? RP.analysis.placeOctave(p.pitch.midi, p.pitch.octSure, placed) : null; if (p.midi !== null) placed.push(p.midi); delete p.pitch; });
+      // A second note a tenth away at the same attack, for the beats that ask for a double stop (only they use it).
+      if (withPitch && RP.walking.codes(RP.walking.cleanRules(settings.rules)).includes('d10')) played.forEach((p, i) => { if (p.midi !== null) p.two = RP.analysis.tenthOver(cap.samples, cap.sr, ons[i], p.midi); });
     } else {
       // Still held when the take stopped: it sounded until the end.
       played = r.played
@@ -1515,7 +1517,7 @@
       };
       // The notehead shows the note you played and, in a drill, whether it followed the rule; the lane below keeps the timing colour.
       const wb = walkBeat.get(x.index), mk = rep.walk.marks[x.index], note = review.notes[x.index];
-      if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label, want: mk && !mk.ok ? mk.want : null }; note.tip += `, ${RP.walking.spell(wb.midi, chordAt(r.pat, e)).name}${wb.label ? ' (' + wb.label + ')' : ''}${Math.abs(wb.cents) > 25 ? ', ' + Math.abs(wb.cents) + ' cents ' + (wb.cents > 0 ? 'sharp' : 'flat') : ''}`; }
+      if (wb && wb.midi !== null) { review.pitch[x.index] = { midi: wb.midi, text: wb.label, want: mk && !mk.ok ? mk.want : null, upper: wb.upper === undefined ? null : wb.upper }; note.tip += `, ${RP.walking.spell(wb.midi, chordAt(r.pat, e)).name}${wb.label ? ' (' + wb.label + ')' : ''}${Math.abs(wb.cents) > 25 ? ', ' + Math.abs(wb.cents) + ' cents ' + (wb.cents > 0 ? 'sharp' : 'flat') : ''}`; }
       else if (x.status !== 'miss') note.tip += ', a note was played but its pitch could not be read';
       note.headColor = mk ? (mk.ok ? MARK.hit : MARK.miss) : '#111';
       if (mk) note.tip += ' · ' + mk.why + (!mk.ok && mk.want !== null && mk.want !== undefined ? `. In blue: ${RP.walking.spell(mk.want, chordAt(r.pat, e)).name}, a note that fits` : '');

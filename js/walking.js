@@ -100,7 +100,7 @@
     const all = cleanRules(rules), r = codes(all), sh = shortBoxes(all);
     if (r.every((x) => x === 'any')) return 'Walk however you like. The report describes the line; nothing is marked right or wrong.';
     const DIRSAY = { ctu: 'a chord tone (1, 3, 5 or 7) higher than the note two beats back, by no more than an octave', ctd: 'a chord tone (1, 3, 5 or 7) lower than the note two beats back, by no more than an octave', tru: 'the root, third or fifth, higher than the note two beats back, by no more than an octave', trd: 'the root, third or fifth, lower than the note two beats back, by no more than an octave', lsu: 'the next scale note up from the note before', lsd: 'the next scale note down from the note before', lhu: 'a half step up from the note before', lhd: 'a half step down from the note before' };
-    const say = (x, last) => isDir(x) ? DIRSAY[x] : x === 'd10' ? 'the root with the third a tenth above it, plucked together (step mode checks both notes; a timed take checks the root)' : x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'tonen' ? 'a chord tone (1, 3, 5 or 7) that is not the note you just played (another octave of it is fine)' : x === 'triadn' ? 'the root, third or fifth, but not the note you just played (another octave of it is fine)' : x === 'near' ? 'the root, third or fifth nearest to the note before (any octave; measured inside F1 to F3)' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before (any octave; measured inside F1 to F3)' : x === 'betw' ? 'a chord tone (1, 3, 5 or 7) that lies between the last two notes (the nearest chord tone when none lies between)'
+    const say = (x, last) => isDir(x) ? DIRSAY[x] : x === 'd10' ? 'the root with the third a tenth above it, plucked together' : x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'tonen' ? 'a chord tone (1, 3, 5 or 7) that is not the note you just played (another octave of it is fine)' : x === 'triadn' ? 'the root, third or fifth, but not the note you just played (another octave of it is fine)' : x === 'near' ? 'the root, third or fifth nearest to the note before (any octave; measured inside F1 to F3)' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before (any octave; measured inside F1 to F3)' : x === 'betw' ? 'a chord tone (1, 3, 5 or 7) that lies between the last two notes (the nearest chord tone when none lies between)'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : isTarget(x) ? `${WANT[x]} the target` : `the ${ORD[x]} of the chord`;
     const bar = (four) => four.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ');
@@ -171,7 +171,9 @@
       const deg = midi === null || !known ? null : mod(midi - e.root, 12);
       const third = tones.find((t) => t === 3 || t === 4), fifth = tones.find((t) => t >= 6 && t <= 8);
       return {
-        index: e.index, measure: e.measure, pos: Math.round(e.pos / beat), start: e.start, midi, known, root: known ? e.root : null, tones,
+        index: e.index, measure: e.measure, pos: Math.round(e.pos / beat), start: e.start, midi, known,
+        // upper: the top note of a double stop, when the take heard one on this beat
+        upper: raw !== null && x.playedUpper !== undefined && x.playedUpper !== null ? Math.round(x.playedUpper - centre) + 12 : null, root: known ? e.root : null, tones,
         change, deg, label: deg === null ? null : degreeName(deg, tones), chordTone: deg !== null && (deg === 0 || tones.includes(deg)),
         r35: deg !== null && (deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7)),
         inScale: deg !== null && scalesOf(tones).some((sc) => sc.includes(deg)), cents: raw === null ? null : Math.round((raw - Math.round(raw)) * 100),
@@ -445,6 +447,18 @@
   }
   const leadsTo = (rule, m) => (rule === 'above' ? [m - 1] : rule === 'below' ? [m + 1] : [m - 1, m + 1]);
 
+  // A double-stop beat: the root, and the chord's third a tenth above it (15 semitones over a minor third, 16 over a
+  // major one). midi is the low note and upper the top one (written pitch; null when only one note was heard).
+  function doubleStop(b, midi, upper, name) {
+    const rootOk = mod(midi - b.root, 12) === 0, tenths = degreeSemis(3, b.tones).map((t) => 12 + t);
+    const kind = tenths.length > 1 ? 'a tenth' : tenths[0] === 15 ? 'a minor tenth' : 'a major tenth';
+    if (upper === null || upper === undefined) return { ok: false, why: `only one note was heard${rootOk ? ' (the root)' : ''}: pluck the root and the third ${kind} above it together` };
+    const gap = upper - midi, GAP = { 12: 'an octave', 13: 'a ♭9', 14: 'a ninth', 15: 'a minor tenth', 16: 'a major tenth', 17: 'an eleventh', 18: 'a ♯11', 19: 'a twelfth' };
+    if (!rootOk) return { ok: false, why: `the low note is ${name || 'that'}, not the root` };
+    if (!tenths.includes(gap)) return { ok: false, why: `the top note is ${GAP[gap] || gap + ' semitones'} above the root; the third is ${kind} above` };
+    return { ok: true, why: `the root with the third ${kind} above` };
+  }
+
   // Step mode: one note at a time, with no tempo. `played` holds the notes accepted so far (written pitch, one per
   // beat) and `midi` is the note just played for the next beat. Returns null when the exercise is already full, or
   // { ok, why, index (of the event), beat, label, judged, last }.
@@ -502,16 +516,9 @@
     }
     if (isDir(rule)) { const r = directional(rule, b, midi, prev ? prev.midi : null, b.back >= 0 ? played[b.back] : null, name); out.ok = r.ok; out.why = r.why; if (r.free && !isLead(lead) && !mine.length) out.judged = false; return out; }
     if (rule === 'd10' && b.known) {
-      // The root, and the chord's third a tenth above it (15 semitones over a minor third, 16 over a major one).
-      const rootOk = mod(midi - b.root, 12) === 0, tenths = degreeSemis(3, b.tones).map((t) => 12 + t);
-      const kind = tenths.length > 1 ? 'a tenth' : tenths[0] === 15 ? 'a minor tenth' : 'a major tenth';
-      out.double = true;
-      if (upper === null || upper === undefined) { out.why = `only one note was heard${rootOk ? ' (the root)' : ''}: pluck the root and the third ${kind} above it together`; return out; }
-      out.upper = upper;
-      const gap = upper - midi, GAP = { 12: 'an octave', 13: 'a ♭9', 14: 'a ninth', 15: 'a minor tenth', 16: 'a major tenth', 17: 'an eleventh', 18: 'a ♯11', 19: 'a twelfth' };
-      if (!rootOk) { out.why = `the low note is ${name}, not the root`; return out; }
-      if (!tenths.includes(gap)) { out.why = `the top note is ${GAP[gap] || gap + ' semitones'} above the root; the third is ${kind} above`; return out; }
-      out.ok = true; out.why = `the root with the third ${kind} above`;
+      const r = doubleStop(b, midi, upper, name);
+      out.double = true; out.ok = r.ok; out.why = r.why;
+      if (upper !== null && upper !== undefined) out.upper = upper;
       return out;
     }
     if ((rule === 'near' || rule === 'nearc') && prev) { const n = nearest(b, prev, rule === 'nearc'); out.ok = n.ok; out.why = n.why; return out; }
@@ -546,7 +553,16 @@
     opts = opts || {};
     const builtin = opts.drill ? DRILLS.find((d) => d.id === opts.drill) : null;
     const special = opts.special || (builtin && builtin.special ? builtin.id : null);
-    const rules = cleanRules(opts.rules || (builtin && builtin.rules)).map((r) => (r === 'd10' ? '1' : r)); // a take has one pitch per beat: a double-stop box is judged by its root
+    // Every rule that looks at a double-stop beat from another beat treats it as its low note, the root, so the
+    // rules are judged with '1' in its place. The beat itself is then judged on both notes: where the take's notes
+    // carry `two` (the pair RP.analysis.tenthOver heard at that attack), a double-stop beat takes its low and top
+    // note from it. Other beats ignore `two`, so a single note is never drawn as two.
+    const asked = cleanRules(opts.rules || (builtin && builtin.rules)), rules = asked.map((r) => (r === 'd10' ? '1' : r));
+    const dbl = new Set();
+    if (asked.includes('d10')) {
+      beatsOf(pattern, [], shortBoxes(asked)).forEach((b) => { if (ruleOf(asked, b) === 'd10') dbl.add(b.index); });
+      results = results.map((x) => (dbl.has(x.index) && x.two && x.playedMidi !== null && x.playedMidi !== undefined ? Object.assign({}, x, { playedMidi: x.two.low, playedUpper: x.two.high }) : x));
+    }
     const name = opts.name || (builtin && builtin.name) || 'Drill';
     const beats = beatsOf(pattern, results, shortBoxes(rules)), num = pattern.meter.num, marks = {}, bars = barsOf(beats, num);
 
@@ -557,6 +573,7 @@
       drill = { id: 'fresh', name, ok: full.filter((b) => !b.arp && !b.repeat).length, total: full.length, unit: 'bars', perBar: true };
     } else if (codes(rules).some((r) => r !== 'any')) {
       const list = judge(beats, rules, num);
+      list.forEach((c) => { if (!dbl.has(c.b.index) || c.b.midi === null || !c.b.known) return; const r = doubleStop(c.b, c.b.midi, c.b.upper, c.b.label); c.ok = r.ok; c.why = r.why; if (r.ok) c.want = undefined; });
       list.forEach((c) => { marks[c.b.index] = { ok: c.ok, why: c.why, want: c.ok || c.want === undefined ? null : c.want }; });
       drill = { id: opts.drill || 'custom', name, ok: list.filter((c) => c.ok).length, total: list.length, unit: 'beats', rules };
     }

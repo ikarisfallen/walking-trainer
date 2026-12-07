@@ -100,7 +100,7 @@ latency calibration, note detection and timing report.
   plucked together: the root, and the chord's third a tenth above it (a minor tenth over a minor chord, a major
   tenth over a major or dominant one). In step mode with the microphone both notes are heard and both are drawn;
   the low note has to be the root and the top note the right third. With typed notes or MIDI, give the low note
-  first and then the top one. A timed take reads one pitch per beat, so there the box is checked as the root only.
+  first and then the top one. A timed take checks both notes too: on a double-stop beat it looks for the second note at the attack, shows both in the report, and marks the beat wrong when only one was heard.
   How it hears two notes: a single note has nothing between its own harmonics, and the top note of a tenth sits
   between the low note's 2nd and 3rd (`tenthOver` in `js/analysis.js`). On these beats a note is reported about
   0.4 s after it starts, not 0.2 s. Only tested on simulated plucks so far, not on a real bass.

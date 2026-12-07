@@ -495,6 +495,7 @@
         else len = 'ok';
       }
       results.push({
+        two: played[best].two || null, // a tenth heard at this attack: { low, high }, sounding pitch (see tenthOver)
         index: ex.index, status, off, offbeat: !!ex.offbeat, root: ex.root, playedPc: pc, playedMidi: midi === null || midi === undefined ? null : midi, len, held, playedEnd: end,
         rootOk: !opts.checkPitch || ex.root === null || pc === null ? null : pc === ex.root,
       });
