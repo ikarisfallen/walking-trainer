@@ -1123,6 +1123,8 @@
   // which the Chords slider sets directly; step mode's own chords and the lead are scaled here.
   const chordGain = () => (settings.backingVol >= 0 ? settings.backingVol : 100) / 100, leadGain = () => (settings.leadVol >= 0 ? settings.leadVol : 100) / 100;
   // The chord sounding at an event.
+  // Is event i the first note of its chord in its bar? (See RP.chords.shows.)
+  const firstOfChord = (pat, i) => { const e = pat.events[i], p = pat.events[i - 1]; return !p || p.measure !== e.measure || chordAt(pat, p) !== chordAt(pat, e); };
   const chordAt = (pat, e) => (pat.chords || []).filter((x) => x.start <= e.start + 1e-6).pop() || null;
 
   // Step mode, once every note has been entered: play the whole line back once at the tempo that is set. Each chord
@@ -1212,7 +1214,7 @@
     if (!st.redo) {
       const info = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), ch = info && info.place !== 'into' && RP.chords.asksChord(info.rule) ? chordAt(run.pat, run.pat.events[info.at]) : null;
       // Chords to work on: right at the first try or not, and how long the answer took (the first note of a go is not timed).
-      if (ch) RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, noRecall: settings.drill === 'arp', ok: st.tries === 0, ms: st.since !== null ? nowMs - st.since : undefined });
+      if (ch) RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, noRecall: !RP.chords.shows({ first: firstOfChord(run.pat, info.at), root: info.rule === '1' || (((midi - ch.root) % 12) + 12) % 12 === 0, drill: settings.drill }), ok: st.tries === 0, ms: st.since !== null ? nowMs - st.since : undefined });
     }
     if (st.since !== null && !st.redo && RP.speed) {
       const info = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), ch = info && chordAt(run.pat, run.pat.events[info.at]);
@@ -1552,7 +1554,7 @@
       const b = beatAt.get(+i), ch = b && chordAt(r.pat, r.pat.events[+i]);
       if (!mk.rule || !RP.chords.asksChord(mk.rule) || !b || b.midi === null || !b.known || !ch || !(ch.tones || []).length) continue;
       const ok = RP.chords.knew(mk.rule, b, mk.ok), key = String(ch.label).split('/')[0];
-      RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok, noRecall: settings.drill === 'arp' });
+      RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok, noRecall: !RP.chords.shows({ first: firstOfChord(r.pat, +i), root: mk.rule === '1' || (((b.midi - ch.root) % 12) + 12) % 12 === 0, drill: settings.drill }) });
       const t = tally.get(key) || { chord: ch, n: 0, miss: 0 }; t.n++; if (!ok) t.miss++; tally.set(key, t);
     }
     rep.chordMiss = [...tally.values()].filter((t) => t.miss >= 2).sort((p, q) => q.miss / q.n - p.miss / p.n || q.miss - p.miss);

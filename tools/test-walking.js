@@ -596,6 +596,7 @@ console.log('-- chords to work on');
   check('no fresh rules for an ordinary drill', W.freshRules('arp'), null);
   C.recallClear(); C.add({ label: 'C7', root: 0, tones: [4, 7, 10], ok: true, noRecall: true });
   check('an answer in 1 3 5 7 order is not filed as knowing the chord by root', Object.keys(C.recallAll()).length, 0);
+  check('only the first note of a chord can move a square, and never its root or drill 13', [C.shows({ first: true, root: false, drill: 'a1' }), C.shows({ first: false, root: false, drill: 'arpr' }), C.shows({ first: true, root: true, drill: 'one' }), C.shows({ first: true, root: false, drill: 'arp' })], [true, false, false, false]);
   console.log('-- the ladder of drills the list plays the tune with');
   const LD = W.DRILLS.filter((d) => d.ladder);
   check('sixteen of them, in the order the list uses, every rule one the app knows', [LD.length, LD.map((d) => d.id), LD.every((d) => W.cleanRules(d.rules).filter((r) => !/^s[234]$/.test(r)).join() === d.rules.filter((r) => !/^s[234]$/.test(r)).join())], [16, P.LADDER, true]);

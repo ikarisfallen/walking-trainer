@@ -19,6 +19,11 @@
   const asksChord = (rule) => ANY.includes(rule) || TRIAD.includes(rule) || ONE.includes(rule);
   // Did this beat show the chord was known? b is a beat from RP.walking.analyse, ok whether the rule was met. A
   // direction or nearest rule can fail on a perfectly good chord tone (wrong way, too far), which is not a chord missed.
+  // Does an answer show the chord is known by its notes, so that it may move a square of the grid? Only the first
+  // note played on a chord does: the notes after it can come from a shape under the hand. The root does not (it is
+  // in the chord's name), and nothing in drill 13 does (1 3 5 7 in order, root first).
+  // o: { first (first note of the chord in its bar), root (the note asked for or played is the root), drill }.
+  const shows = (o) => !!o.first && !o.root && o.drill !== 'arp';
   const knew = (rule, b, ok) => (ANY.includes(rule) ? !!b.chordTone : TRIAD.includes(rule) ? !!b.r35 : !!ok);
 
   function all() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
@@ -38,8 +43,8 @@
     it.last = Date.now();
     data[c.quality] = it;
     try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { return false; }
-    // noRecall: an answer that says nothing about knowing the chord by root (drill 13, 1 3 5 7 in order, which a
-    // shape under the hand can play). It still counts for the kind of chord above.
+    // noRecall: an answer that says nothing about knowing the chord by root (see shows). It still counts for the
+    // kind of chord above.
     if (!a.noRecall) recallAdd(a);
     return true;
   }
@@ -230,5 +235,5 @@
     });
   }
 
-  RP.chords = { recallAll, recallClear, threshold, standing, universe, round, grid, CORE, now: () => clock(), dayOf, keyOf, setClock: (f) => { clock = f || (() => Date.now()); }, KNOWN_DAYS, add, all, clear, rows, asksChord, knew, notesOf, cardHtml, fill, MIN, WEAK_BELOW };
+  RP.chords = { recallAll, recallClear, threshold, standing, universe, round, grid, CORE, now: () => clock(), dayOf, keyOf, setClock: (f) => { clock = f || (() => Date.now()); }, KNOWN_DAYS, add, all, clear, rows, asksChord, knew, shows, notesOf, cardHtml, fill, MIN, WEAK_BELOW };
 })(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

@@ -50,7 +50,10 @@ latency calibration, note detection and timing report.
     rounds differ, so that a chord is learned by its notes and not as a shape under the hand: round 1 is 1 3 5 7
     (drill 13), to meet the chord; round 2 asks for **one note** of each chord, a degree dealt for each bar (drill
     17, a whole note a bar); round 3 is the chord in a **random order** in every bar (drill 18); round 4 is one
-    note again. Answers in drill 13 are not filed in the grid: only rounds a shape cannot answer move a square.
+    note again. **What moves a square of the grid:** only the first note played on a chord in a bar, and only when it is not
+    the root. The notes after it can come from a shape under the hand, and the root is in the chord's name, so
+    neither says the chord is known. Nothing in drill 13 counts. Every answer still counts under *Chords to work
+    on*, by kind of chord.
     Drills 17 and 18 are dealt afresh every time they are picked and at every new round; both are in the drill
     list for free practice (17 sets *Notes per bar* to 1, and leaving it sets 4 again). *Chord drill on anything*
     under the grid uses drill 17.
