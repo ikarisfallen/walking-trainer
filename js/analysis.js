@@ -411,7 +411,8 @@
   // reported about 0.4 s after it starts instead of 0.22 s.
   function liveListener(sr, sensitivity) {
     const KEEP = Math.round(sr * 1.5), LEAD = 0.3, NEED = 0.22, NEED_WIDE = 0.42;
-    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity, lastDouble = -Infinity;
+    let buf = new Float32Array(0), t0 = 0, nextAt = -Infinity, lastDouble = -Infinity, lastPc = null;
+    const pcOf = (m) => ((Math.round(m) % 12) + 12) % 12;
     const done = [];
     const clock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
     const rms = (from, to) => { const a = Math.max(0, Math.round(from * sr)), b = Math.min(buf.length, Math.round(to * sr)); let e = 0; for (let i = a; i < b; i++) e += buf[i] * buf[i]; return b > a ? Math.sqrt(e / (b - a)) : 0; };
@@ -447,8 +448,12 @@
           const p = pitchOver(buf, sr, on, on + 0.19);
           if (!p || p.conf < (wide ? 0.25 : 0.4)) continue;
           const two = wide ? tenthOver(buf, sr, on, p.midi) : null;
-          if (two) { lastDouble = abs; out.push({ t: abs, midi: two.low, upper: two.high, octSure: true }); }
-          else if (p.conf >= 0.4) out.push({ t: abs, midi: p.midi, octSure: p.octSure });
+          // The note just reported, still sounding, and heard again: a string left ringing swells when a finger
+          // shifts on it or the hand moves, and that is not a new note. Plucking it again more than doubles its
+          // level (the ring has died back, or the finger stopped it first); a swell does not.
+          if (before >= 0.004 && pcOf(two ? two.low : p.midi) === lastPc && after < before * 2.2) continue;
+          if (two) { lastDouble = abs; lastPc = pcOf(two.low); out.push({ t: abs, midi: two.low, upper: two.high, octSure: true }); }
+          else if (p.conf >= 0.4) { lastPc = pcOf(p.midi); out.push({ t: abs, midi: p.midi, octSure: p.octSure }); }
         }
         nextAt = t + (3 * (clock() - began)) / 1000 - data.length / sr;
         return out;

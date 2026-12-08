@@ -246,6 +246,9 @@ latency calibration, note detection and timing report.
 - Intonation is never judged. Each note is named from where the take as a whole sits between the semitones, so a
   fretless line played consistently sharp or flat is read as the notes that were meant. "The line" says how far off
   centre the take was and how many notes strayed more than 25 cents from there.
+- In Step Mode the note just heard is not taken a second time while it is still ringing: a string left to ring
+  swells when a finger shifts on it, and that used to count as the answer to the next beat. The same note counts
+  again only when it is plucked again, which more than doubles its level (or after it has been stopped).
 - The pitch of each note is read over the whole note and told apart from a string that is still ringing
   (`pitchOver` in `js/analysis.js`; `node tools/test-pitch.js` measures it on a simulated bass).
 - Without an instrument plugged in, notes can be typed by letter name (below), so drills and step mode work with that too.

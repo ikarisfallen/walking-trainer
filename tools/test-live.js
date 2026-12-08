@@ -52,6 +52,20 @@ expect('low notes, F1 to C2', q([29, 31, 33, 34, 36]));
 expect('across strings with the note before left ringing', [[36, 0.8, true], [43, 0.8, true], [50, 0.8, true], [45, 0.8, false], [38, 0.8, true], [43, 0.8, false]]);
 expect('chromatic steps', q([47, 48, 49, 50, 49, 48]));
 expect('the same note three times', q([43, 43, 43]));
+// A note left ringing that swells for a moment (a finger shifting on the string, a vibrato): not a second note.
+// The same note plucked again over its own ring is one.
+function swell(by, again) {
+  const x = new Float32Array(SR * 5);
+  pluck(x, 0.6, 43, 3, 1, true);
+  if (by) for (let i = Math.round(1.3 * SR); i < x.length; i++) { const s = i / SR - 1.3; x[i] *= 1 + (by - 1) * Math.min(1, s / 0.02) * Math.exp(-Math.max(0, s - 0.02) / 0.4); }
+  if (again) pluck(x, 1.5, 43, 2, 1, true);
+  const L = A.liveListener(SR, 0.5), heard = [];
+  for (let o = 0; o + BLOCK <= x.length; o += BLOCK) L.push(x.subarray(o, o + BLOCK), o / SR).forEach((n) => heard.push(name(Math.round(n.midi))));
+  return heard.join(' ');
+}
+same('a ringing note that swells by half is still one note', swell(1.5), 'G2');
+same('and when it swells to nearly double', swell(1.9), 'G2');
+same('the same note plucked again while it rings is two', swell(0, true), 'G2 G2');
 expect('long waits between notes (nothing invented while a note dies away)', [[38, 2.5, true], [45, 3, true], [41, 2, false]]);
 expect('quick notes, four to the second', [38, 40, 41, 43, 45, 43, 41, 40].map((m) => [m, 0.25, false]));
 
@@ -81,7 +95,7 @@ expectTwo('nor is a note after one left ringing a tenth above it', [{ notes: [52
 expectTwo('when not asked, nothing changes: one note is reported', [tenth(36, 16)], 'C2', false);
 
 // Octave placement: an unsure octave follows the last few notes; a sure one stays.
-const same = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : '  got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)}`); };
+function same(what, got, want) { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : '  got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)}`); }
 same('unsure octave: placed nearest the last few notes', A.placeOctave(50, false, [36, 38, 40]), 38);
 same('sure octave: left where it was read', A.placeOctave(50, true, [36, 38, 40]), 50);
 same('unsure and already nearest: unchanged', A.placeOctave(41, false, [36, 38, 40]), 41);
