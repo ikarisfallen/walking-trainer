@@ -163,6 +163,9 @@
   // Drums: the four recorded loops of the song practice app (four bars of 4/4 each, at 80, 100, 120 and 180), the
   // nearest one shifted in speed to the tempo. The loop's own tempo is taken from its length, so it cannot drift.
   const LOOPS = [[90, 'drums/ballad-4-4-80bpm.mp3'], [110, 'drums/medium-4-4-100bpm.mp3'], [150, 'drums/medium-4-4-120bpm.mp3'], [1e9, 'drums/up-4-4-180bpm.mp3']], LOOP_BEATS = 16;
+  // 1 = the drums' normal level (half of what they were first set to), 0 = silent. Can change while they play.
+  const DRUM_LEVEL = 0.25; let drumVolume = 1, drumGain = null;
+  function setDrumVolume(v) { drumVolume = v; if (drumGain) drumGain.gain.setTargetAtTime(DRUM_LEVEL * v, drumGain.context.currentTime, 0.01); }
   const loopFor = (tempo) => LOOPS.find((l) => tempo < l[0])[1], drumBuf = {}, drumLoad = {};
   // Fetch and decode the loop for a tempo (once). Resolves to true, or rejects when it cannot be had.
   function drumsReady(tempo) {
@@ -178,7 +181,7 @@
     if (!buf) return false;
     const c = getCtx(), src = c.createBufferSource(), g = c.createGain();
     src.buffer = buf; src.loop = true; src.playbackRate.value = tempo / (60 * LOOP_BEATS / buf.duration);
-    g.gain.value = 0.5;
+    g.gain.value = DRUM_LEVEL * drumVolume; drumGain = g;
     src.connect(g); g.connect(out);
     src.start(when); src.stop(until);
     return true;
@@ -369,7 +372,7 @@
 
   RP.audio = {
     wav,
-    getCtx, pianoReady, pianoLoaded, leadReady, lead, startRun, click, drums, drumsReady, setClickVolume, setBackingVolume, tone, perfToCtx,
+    getCtx, pianoReady, pianoLoaded, leadReady, lead, startRun, click, drums, drumsReady, setDrumVolume, setClickVolume, setBackingVolume, tone, perfToCtx,
     openMic, listInputs, startCapture, stopCapture, micLevel, onMicBlock,
     openMidi, midiInputCount, onMidi, playBuffer,
   };

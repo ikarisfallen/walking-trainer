@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796730220">
+  <link rel="stylesheet" href="styles.css?v=1796730363">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f141a">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -25,7 +25,7 @@
       <label class="click-eighths" title="Step mode: when the finished line has been played back, Start is pressed for you, so the next exercise begins on its own. Press Stop to end the chain."><input type="checkbox" id="auto-next"> Auto</label>
       <label class="click-eighths" title="Play the line back when it is finished. After a timed take that is your own recording with the chords under it (the same as Play back take). In step mode, where nothing is recorded, it is the accepted notes on the Lead sound with their chords. With this off the exercise simply ends, and in step mode Auto starts the next one straight away."><input type="checkbox" id="step-playback"> Playback</label>
       <label class="click-eighths" title="The click all through a timed take. Off: the count-in only. (Also in Settings, under Recording, with its volume.)"><input type="checkbox" id="metronome-top"> Click</label>
-      <label class="click-eighths" title="A recorded drum loop through a timed take, from bar 1 (the count-in stays clicks). 4/4 tunes only. With a microphone, wear headphones, or the drums are heard as notes."><input type="checkbox" id="drums"> Drums</label>
+      <label class="click-eighths" title="A recorded drum loop through a timed take, from bar 1 (the count-in stays clicks). 4/4 tunes only. Their volume is in Settings, next to the click's. With a microphone, wear headphones, or the drums are heard as notes."><input type="checkbox" id="drums"> Drums</label>
       <div class="rec-opts">
         <label class="click-eighths" id="rec-new-song-label" title="Each Start picks a random song and writes a new rhythm on it"><input type="checkbox" id="rec-new-song"> Random song</label>
         <label class="click-eighths hidden" title="Each Start writes a new rhythm first (on the same song)"><input type="checkbox" id="rec-new-rhythm"> New rhythm</label>
@@ -60,6 +60,11 @@
             <label for="click-vol">Click</label>
             <input id="click-vol" type="range" min="0" max="200" step="5">
             <output id="click-vol-out" for="click-vol"></output>
+          </div>
+          <div class="tempo-box" title="Drum volume: 100% is the normal level. Can be moved while the drums play.">
+            <label for="drum-vol">Drums</label>
+            <input id="drum-vol" type="range" min="0" max="200" step="5">
+            <output id="drum-vol-out" for="drum-vol"></output>
           </div>
           <div class="tempo-box" title="How loud the piano chords are: under Listen, under a played-back take, and in step mode">
             <label for="chord-vol">Chords</label>
@@ -355,18 +360,18 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796730220"></script>
-  <script src="js/rhythm.js?v=1796730220"></script>
-  <script src="js/notation.js?v=1796730220"></script>
-  <script src="js/audio.js?v=1796730220"></script>
-  <script src="js/analysis.js?v=1796730220"></script>
-  <script src="js/progress.js?v=1796730220"></script>
-  <script src="js/speed.js?v=1796730220"></script>
-  <script src="js/icons.js?v=1796730220"></script>
-  <script src="js/plan.js?v=1796730220"></script>
-  <script src="js/chords.js?v=1796730220"></script>
-  <script src="js/walking.js?v=1796730220"></script>
-  <script src="js/app.js?v=1796730220"></script>
-  <script src="js/pwa.js?v=1796730220"></script>
+  <script src="songs.js?v=1796730363"></script>
+  <script src="js/rhythm.js?v=1796730363"></script>
+  <script src="js/notation.js?v=1796730363"></script>
+  <script src="js/audio.js?v=1796730363"></script>
+  <script src="js/analysis.js?v=1796730363"></script>
+  <script src="js/progress.js?v=1796730363"></script>
+  <script src="js/speed.js?v=1796730363"></script>
+  <script src="js/icons.js?v=1796730363"></script>
+  <script src="js/plan.js?v=1796730363"></script>
+  <script src="js/chords.js?v=1796730363"></script>
+  <script src="js/walking.js?v=1796730363"></script>
+  <script src="js/app.js?v=1796730363"></script>
+  <script src="js/pwa.js?v=1796730363"></script>
 </body>
 </html>

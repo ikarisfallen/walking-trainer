@@ -79,7 +79,8 @@ latency calibration, note detection and timing report.
   all through the take (off: the count-in only; the same setting as *Metronome during take* under Settings,
   Recording, where its volume is). *Drums* plays a recorded drum loop from bar 1 to the end; the count-in stays
   clicks. There are four loops, recorded at 80, 100, 120 and 180 (`drums/`, the ones the song practice app uses),
-  and the nearest is shifted in speed to the tempo. 4/4 tunes only. With a microphone, wear headphones, or the
+  and the nearest is shifted in speed to the tempo. 4/4 tunes only. Their volume is the *Drums* slider in Settings,
+  next to the click's (100% is the normal level). With a microphone, wear headphones, or the
   drums are heard as notes; a direct USB input does not hear them. Step Mode has no tempo, so neither applies.
 - **Chord drill.** The first entry of the song list, "★ Chord drill", is not a tune: it is a round of chords
   picked from the ones still to be learned, one to a bar. *Chord drill on anything* under the grid sets it up in one

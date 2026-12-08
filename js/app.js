@@ -26,7 +26,7 @@
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
     drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, autoNext: false, stepPlayback: true, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', drums: false, recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, leadVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', drums: false, drumVol: 100, recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, leadVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -232,6 +232,7 @@
     $('count-dots').onchange = () => { settings.countDots = $('count-dots').checked; changed(false); draw(); };
     $('show-cursor').onchange = () => { settings.showCursor = $('show-cursor').checked; changed(false); if (!settings.showCursor) $('cursor').classList.add('hidden'); };
     $('click-vol').oninput = () => { settings.clickVol = +$('click-vol').value; changed(false); };
+    $('drum-vol').oninput = () => { settings.drumVol = +$('drum-vol').value; changed(false); };
     $('click-mode').querySelectorAll('button').forEach((b) => {
       b.onclick = () => { settings.clickMode = b.dataset.v; changed(false); };
     });
@@ -491,6 +492,7 @@
     $('show-cursor').checked = settings.showCursor;
     $('view').value = settings.view;
     $('click-vol').value = settings.clickVol;
+    $('drum-vol').value = settings.drumVol; $('drum-vol-out').textContent = settings.drumVol + '%'; RP.audio.setDrumVolume(settings.drumVol / 100);
     $('click-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.clickMode));
     $('listen-tone').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.listenTone));
     $('auto-next').checked = !!settings.autoNext;
