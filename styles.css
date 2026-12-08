@@ -456,6 +456,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .chord-card-notes td.ext b { font-weight: 500; color: var(--muted); }
 .paper .vf-chordsym[data-label] { cursor: pointer; }
 .chord-pop { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; width: min(440px, calc(100vw - 20px)); box-sizing: border-box; padding: 4px 34px 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.chord-pop.top { bottom: auto; top: 14px; }
 .chord-pop .chord-card { border: 0; padding: 6px 2px; margin: 0 0 6px; }
 .chord-pop-x { position: absolute; top: 4px; right: 6px; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer; }
 

@@ -1983,6 +1983,18 @@
     $('chord-pop-body').innerHTML = RP.chords.cardHtml(chord, note);
     $('chord-pop').classList.remove('hidden');
     RP.chords.fill($('chord-pop-body'));
+    placeChordPop();
+  }
+  // The card sits at the bottom of the screen, unless the bar being played (cursor and the chord symbol over it) is
+  // there: then it goes to the top, or wherever it covers less of that bar.
+  function placeChordPop() {
+    const pop = $('chord-pop'), cur = $('cursor');
+    pop.classList.remove('top');
+    if (pop.classList.contains('hidden') || cur.classList.contains('hidden')) return;
+    const c = cur.getBoundingClientRect(), y0 = c.top - 44, y1 = c.bottom + 4, h = pop.getBoundingClientRect().height, vh = window.innerHeight;
+    const over = (a, b) => Math.max(0, Math.min(b, y1) - Math.max(a, y0));
+    const low = over(vh - 14 - h, vh - 14), high = over(14, 14 + h);
+    if (low > 0 && high < low) pop.classList.add('top');
   }
   $('chord-pop-x').onclick = closeChordPop;
   document.addEventListener('click', (ev) => { if (!$('chord-pop').classList.contains('hidden') && !$('chord-pop').contains(ev.target)) closeChordPop(); });
