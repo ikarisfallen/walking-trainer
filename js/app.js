@@ -1197,7 +1197,7 @@
       // back two bars on.
       const mi = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), mch = mi && mi.place !== 'into' && RP.chords.asksChord(mi.rule) ? chordAt(run.pat, e) : null;
       if (mch && (mch.tones || []).length) {
-        showChordPop(mch);
+        if (st.tries >= 2) showChordPop(mch); // only after two wrong notes running on the same beat
         // Twice a round at most, so a bad round does not shrink to one chord.
         if (currentSong().drill && settings.source === 'song' && st.requeued !== e.measure && (st.requeues || 0) < 2 && drillRequeue(run.pat, e.measure)) { st.requeued = e.measure; st.requeues = (st.requeues || 0) + 1; }
       }
