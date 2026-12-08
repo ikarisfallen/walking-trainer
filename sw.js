@@ -7,12 +7,12 @@
  *   Lead works offline only after it has been used once online.
  *
  * Raise CACHE when a file is added to or removed from the list below. */
-const CACHE = 'walking-trainer-v3';
+const CACHE = 'walking-trainer-v5';
 const PIANO = ['A1', 'A2', 'A3', 'A4', 'A5', 'C2', 'C3', 'C4', 'C5', 'C6', 'Ds2', 'Ds3', 'Ds4', 'Ds5', 'Fs2', 'Fs3', 'Fs4', 'Fs5'];
 const ASSETS = [
   './index.html', './speed.html', './styles.css', './songs.js', './manifest.webmanifest',
   './js/rhythm.js', './js/notation.js', './js/audio.js', './js/analysis.js', './js/progress.js', './js/speed.js',
-  './js/walking.js', './js/chords.js', './js/icons.js', './js/app.js', './js/pwa.js',
+  './js/walking.js', './js/chords.js', './js/plan.js', './js/icons.js', './js/app.js', './js/pwa.js',
   './vendor/vexflow.js', './vendor/Tone.js',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png',
 ].concat(PIANO.map((n) => `./piano/${n}.mp3`));

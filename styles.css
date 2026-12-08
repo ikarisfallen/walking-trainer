@@ -458,3 +458,66 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .chord-pop { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; width: min(440px, calc(100vw - 20px)); box-sizing: border-box; padding: 4px 34px 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
 .chord-pop .chord-card { border: 0; padding: 6px 2px; margin: 0 0 6px; }
 .chord-pop-x { position: absolute; top: 4px; right: 6px; width: 30px; height: 30px; border: 0; background: none; color: var(--muted); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+
+/* Every chord by root and kind. */
+.recall-h { margin: 16px 0 4px; font-size: .9rem; }
+.recall-grid { overflow-x: auto; margin: 6px 0; }
+.recall-grid table { border-collapse: separate; border-spacing: 2px; font-size: .72rem; }
+.recall-grid th { font-weight: 600; color: var(--muted); padding: 0 2px; white-space: nowrap; text-align: center; }
+.recall-grid tbody th { text-align: right; font-family: Georgia, serif; font-size: .8rem; color: var(--text); padding-right: 5px; }
+.recall-grid td { padding: 0; }
+.rc { display: block; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: var(--surface-2); color: #fff; font: 700 11px Arial, sans-serif; cursor: pointer; }
+.rc { position: relative; --fill: 0%; --base: var(--surface-2); background: linear-gradient(to top, var(--good) var(--fill), var(--base) var(--fill)); }
+.rc.weak { --base: var(--bad); }
+.rc.learning { --base: rgba(217, 119, 6, .45); }
+.rc.c1 { --fill: 34%; }
+.rc.c2 { --fill: 67%; }
+.rc.known { --fill: 100%; }
+.rc.ring { outline: 2px solid var(--accent); outline-offset: 0; }
+.rc.due { outline: 2px dashed var(--muted); outline-offset: 0; }
+.rc.moved::after { content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
+.today { margin-bottom: 12px; }
+.today-head { display: flex; align-items: baseline; gap: 10px; }
+.today-head h2 { margin: 0; }
+.today-sub { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today.mini #today-body { display: none; }
+.today-tune { margin: 10px 0 6px; font-size: .95rem; }
+.today-tune select { max-width: 100%; margin-top: 6px; }
+.today-list { list-style: none; margin: 0; padding: 0; }
+.today-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.today-list input[type=checkbox] { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; }
+.today-go { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.today-go small { color: var(--muted); }
+.today-go .min { margin-left: auto; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.today-list li.done .today-go { opacity: .55; text-decoration: line-through; }
+.today-list li.next .today-go { border-color: var(--accent); }
+.today-list li.on .today-go { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.today-list li.later { color: var(--muted); font-size: .85rem; padding: 6px 0 6px 28px; }
+
+main > .today { order: -2; }
+/* Home page: the list and the grid alone. */
+body.home .app-header, body.home .settings, body.home main > :not(.today), body.home .progress-wrap { display: none !important; }
+body.home .layout { display: block; max-width: 640px; margin: 0 auto; }
+.today.mini { padding-top: 8px; padding-bottom: 8px; }
+.today.mini h2 { display: none; }
+.today.mini #today-toggle { order: -1; font-size: 1rem; padding: 6px 10px 6px 0; }
+.today:not(.mini) #today-toggle { padding: 6px 0 6px 10px; }
+
+/* Settings: a page of their own, reached from the gear on the top line of either page. */
+.layout { grid-template-columns: minmax(0, 1fr) !important; padding-left: clamp(16px, 3vw, 32px) !important; }
+.progress-wrap { grid-column: 1 !important; }
+body:not(.settings-page) .settings { display: none !important; }
+body.settings-page .app-header, body.settings-page main, body.settings-page .progress-wrap { display: none !important; }
+body.settings-page .layout { display: block; max-width: 640px; margin: 0 auto; }
+body.settings-page .settings { display: block !important; width: auto !important; padding: 0 !important; }
+body.settings-page .settings .settings-body { display: block !important; }
+body.settings-page .drawer-toggle { display: none !important; }
+.settings-top { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+.settings-top h2 { margin: 0; font-size: 1rem; }
+.settings-top .link { font-size: 1rem; padding: 6px 10px 6px 0; }
+.today-head .gear { font-size: 1.15rem; padding: 4px 0 4px 12px; line-height: 1; }
+.today-drill { margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+/* A list item is played with the drill the list gives: no song picker and no drill builder, only what it is. */
+.plan-line { display: none; margin: 0; font-size: .9rem; }
+body.planned .plan-line { display: block; }
+body.planned .practice-on .song-pick, body.planned #drill-build, body.planned #sources, body.planned #rec-new-song-label { display: none !important; }

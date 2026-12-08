@@ -75,6 +75,33 @@
     // Four bars: chord tones on beats 1 and 3 that climb for two bars and come back down for two, each measured
     // from the strong beat before it (across the bar line and round the loop too). Beats 2 and 4 are free.
     { id: 'updown', name: '12 · Up two bars, down two bars: chord tones on 1 and 3', rules: ['ctu', 'any', 'ctu', 'any', 'ctu', 'any', 'ctu', 'any', 'ctd', 'any', 'ctd', 'any', 'ctd', 'any', 'ctd', 'any'] },
+    // The chord itself, in order: what the chord drill uses (a sus chord's fourth and a sixth chord's sixth stand in
+    // for the third and the seventh).
+    { id: 'arp', name: '13 · The chord: 1 3 5 7', rules: ['1', '3', '5', '7'] },
+    // The same chord out of its usual order, so it is known by its notes and not by one shape under the hand.
+    { id: 'arpd', name: '14 · The chord from the top: 7 5 3 1', rules: ['7', '5', '3', '1'] },
+    { id: 'arp3', name: '15 · The chord from the third: 3 5 7 1', rules: ['3', '5', '7', '1'] },
+    { id: 'arpx', name: '16 · The chord, a new order every bar', rules: ['1', '3', '5', '7', '7', '5', '3', '1', '3', '7', '1', '5', '5', '1', '7', '3'] },
+    // The walking ladder: sixteen bars and frames that players and teachers use, in the order Today's list works
+    // through them (reports/Walking bass drill patterns.md in the practice-calendar repo). A: land on the next chord
+    // by a step, root on beat 1. B: turn the bar round. C: off the root. D: two-bar shapes. E: the frame real lines
+    // keep. A trailing 's3' makes the second note of a two-beat chord use box 3 of that bar (box 4 otherwise).
+    { id: 'a1', ladder: true, name: 'A1 · Triad, in from above: 1 3 5, half step above the next', rules: ['1', '3', '5', 'above'] },
+    { id: 'a2', ladder: true, name: 'A2 · Triad, in from below: 1 3 5, half step below the next', rules: ['1', '3', '5', 'below'] },
+    { id: 'a3', ladder: true, name: 'A3 · Walk up: 1 2 3 5', rules: ['1', '2', '3', '5', 's3'] },
+    { id: 'a4', ladder: true, name: 'A4 · Walk down: 1 7 6 5', rules: ['1', '7', '6', '5'] },
+    { id: 'a5', ladder: true, name: 'A5 · Chromatic walk-up: 1 2, half step up, half step below the next', rules: ['1', '2', 'lhu', 'below'] },
+    { id: 'a6', ladder: true, name: 'A6 · Double approach: 1, triad note, scale step from the next, half step from it', rules: ['1', 'triadn', 'ts1', 'tch'] },
+    { id: 'b1', ladder: true, name: 'B1 · Arpeggio down: 1 7 5 3', rules: ['1', '7', '5', '3'] },
+    { id: 'b2', ladder: true, name: 'B2 · Up, then down: 1 2 3 5, then 1 7 6 5', rules: ['1', '2', '3', '5', '1', '7', '6', '5', 's3', 's4'] },
+    { id: 'b3', ladder: true, name: 'B3 · No two bars alike: walk up, walk down, triad from above, chromatic walk-up', rules: ['1', '2', '3', '5', '1', '7', '6', '5', '1', '3', '5', 'above', '1', '2', 'lhu', 'below', 's3', 's4', 's4', 's4'] },
+    { id: 'c1', ladder: true, name: 'C1 · Fifth on one: 5, chord tone, chord tone, half step into the next', rules: ['5', 'tonen', 'tonen', 'chrom'] },
+    { id: 'c2', ladder: true, name: 'C2 · Third on one: 3, chord tone, chord tone, half step into the next', rules: ['3', 'tonen', 'tonen', 'chrom'] },
+    { id: 'c3', ladder: true, name: 'C3 · Seventh into the third: 3 5 1 7', rules: ['3', '5', '1', '7'] },
+    { id: 'c4', ladder: true, name: 'C4 · Nearest chord tone, then keep going: up two bars, down two bars', rules: ['nearc', 'lsu', 'ctu', 'lsu', 'nearc', 'lsu', 'ctu', 'lsu', 'nearc', 'lsd', 'ctd', 'lsd', 'nearc', 'lsd', 'ctd', 'lsd'] },
+    { id: 'd1', ladder: true, name: 'D1 · Arpeggio, then exit: 1 3 5 7, then 1 2, half step up, half step below the next', rules: ['1', '3', '5', '7', '1', '2', 'lhu', 'below'] },
+    { id: 'd2', ladder: true, name: 'D2 · Root to fifth: up the scale from 1, then down from 5 to a step from the next', rules: ['1', 'lsu', 'lsu', 'lsu', '5', 'lsd', 'lsd', 'ts1'] },
+    { id: 'e1', ladder: true, name: 'E1 · Bandstand mix: triad note, anything, chord tone, half step into the next', rules: ['triadn', 'any', 'tonen', 'chrom'] },
   ];
   const ORD = { 1: 'root', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th', 6: '6th', 7: '7th' };
   // A drill is four rules (one bar) or eight (two bars: rules 1 to 4 for the first bar of the exercise and every
@@ -141,9 +168,9 @@
     const has = (x) => tones.includes(x), all = scalesOf(tones), any = (x) => all.some((sc) => sc.includes(x));
     const third = tones.find((t) => t === 3 || t === 4), fifth = tones.find((t) => t >= 6 && t <= 8);
     if (n === 1) return [0];
-    if (n === 3) return third !== undefined ? [third] : [3, 4];
+    if (n === 3) return third !== undefined ? [third] : has(5) ? [5] : [3, 4]; // a sus chord has its fourth where the third would be
     if (n === 5) return fifth !== undefined ? [fifth] : [7];
-    if (n === 7) return has(3) && has(6) && has(9) ? [9] : has(10) ? [10] : has(11) ? [11] : has(3) ? [10, 11] : [11, 10];
+    if (n === 7) return has(9) && !has(10) && !has(11) ? [9] : has(10) ? [10] : has(11) ? [11] : has(3) ? [10, 11] : [11, 10];
     if (n === 2) return any(1) && all[0].includes(1) ? [1, 2] : any(1) ? [2, 1] : [2];
     if (n === 4) return [5];
     return any(9) && any(8) ? (all[0].includes(9) ? [9, 8] : [8, 9]) : any(9) ? [9] : [8]; // 6

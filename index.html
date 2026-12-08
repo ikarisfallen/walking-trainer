@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Walking Trainer</title>
-  <link rel="stylesheet" href="styles.css?v=1796690892">
+  <link rel="stylesheet" href="styles.css?v=1796699096">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f141a">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -34,6 +34,7 @@
 
   <div class="layout">
     <aside class="settings" id="settings">
+      <div class="settings-top"><button class="link" id="settings-back">‹ Back</button><h2>Settings</h2></div>
       <button class="drawer-toggle" id="drawer-toggle" aria-expanded="false" aria-controls="settings-body">
         <span class="dt-icon" aria-hidden="true">⚙</span><span class="dt-label">Settings</span><span class="dt-caret" aria-hidden="true"></span>
       </button>
@@ -197,8 +198,23 @@
     </aside>
 
     <main>
+      <section class="card today" id="today">
+        <div class="today-head"><h2>Today</h2><span class="today-sub" id="today-sub"></span><button class="link" id="today-toggle">Hide</button><button class="link gear" id="today-gear" aria-label="Settings" title="Settings">⚙</button></div>
+        <div id="today-body">
+          <p class="today-tune" id="today-tune"></p>
+          <p class="today-drill" id="today-drill"></p>
+          <ol class="today-list" id="today-list"></ol>
+          <p class="hint" id="today-note"></p>
+          <h3 class="recall-h">Every chord, by root</h3>
+          <p class="hint" id="recall-sum"></p>
+          <div id="recall-grid" class="recall-grid"></div>
+          <p class="hint">A square fills by a third for every clean day: a day on which the chord's last answers were all right first time and quick. Three make it green. Red: missed or slow last time. Ringed: the squares of the tune you are on. A dot: moved in this session. Tap a square for the chord's notes.</p>
+          <button class="btn small" id="recall-start" title="Selects the Chord drill, Step Mode and drill 13 (the chord: 1 3 5 7)">★ Chord drill on anything</button>
+        </div>
+      </section>
       <div class="side">
       <div class="practice-on">
+        <p id="plan-line" class="plan-line"></p>
         <div class="seg hidden" id="sources" aria-label="Practice on">
           <button data-v="song">Standards</button>
           <button data-v="random">Exercises</button>
@@ -336,17 +352,18 @@
 
   <script src="vendor/vexflow.js"></script>
   <script src="vendor/Tone.js"></script>
-  <script src="songs.js?v=1796690892"></script>
-  <script src="js/rhythm.js?v=1796690892"></script>
-  <script src="js/notation.js?v=1796690892"></script>
-  <script src="js/audio.js?v=1796690892"></script>
-  <script src="js/analysis.js?v=1796690892"></script>
-  <script src="js/progress.js?v=1796690892"></script>
-  <script src="js/speed.js?v=1796690892"></script>
-  <script src="js/icons.js?v=1796690892"></script>
-  <script src="js/chords.js?v=1796690892"></script>
-  <script src="js/walking.js?v=1796690892"></script>
-  <script src="js/app.js?v=1796690892"></script>
-  <script src="js/pwa.js?v=1796690892"></script>
+  <script src="songs.js?v=1796699096"></script>
+  <script src="js/rhythm.js?v=1796699096"></script>
+  <script src="js/notation.js?v=1796699096"></script>
+  <script src="js/audio.js?v=1796699096"></script>
+  <script src="js/analysis.js?v=1796699096"></script>
+  <script src="js/progress.js?v=1796699096"></script>
+  <script src="js/speed.js?v=1796699096"></script>
+  <script src="js/icons.js?v=1796699096"></script>
+  <script src="js/plan.js?v=1796699096"></script>
+  <script src="js/chords.js?v=1796699096"></script>
+  <script src="js/walking.js?v=1796699096"></script>
+  <script src="js/app.js?v=1796699096"></script>
+  <script src="js/pwa.js?v=1796699096"></script>
 </body>
 </html>

@@ -32,6 +32,72 @@ latency calibration, note detection and timing report.
   missed twice or more in that take (up to three). Tapping any chord symbol on the score opens its card. The
   song data holds the third (or fourth of a sus chord), fifth and seventh or sixth; a 9, 11 or 13 in the symbol
   is added to the card in grey. Kept in this browser only (`walking-trainer:chords`); *Clear* forgets it.
+- **Today.** The app opens on a home page that holds nothing but a short practice session prepared for you
+  (`js/plan.js`) and the grid of every chord. Tapping an item opens the practice page with its tune, bars and
+  drill set up; *Start* plays it; the item ticks itself when it has been played (the box can also be ticked by
+  hand). A line across the top of the practice page names the item being played, or the next one, and *‹ Today*
+  (or the phone's Back button) leads home again. *Free practice ›* opens the practice page as it is, with no item.
+  The ⚙ on that line, on either page, opens the **settings** on a page of their own; *‹ Back* returns to where
+  you were. (Calibrate and Speaker test take you to the practice page, where they run.)
+  - *One tune at a time.* A tune stays "the tune" until every one of its squares on the grid is green. The first
+    tune, and each one after, is the tune in the list with the fewest squares still to go (two at least), in its
+    book key: with nothing learned yet that is a blues with three chords. *Change tune* picks another by hand.
+  - *The cold take.* Every session opens with the tune once through, before looking anything up. What it shows
+    fills in the rest of the list: a **chord drill** on the tune's chords that were missed or have no clean day
+    yet today (six at most), a **loop** of the four bars where the misses sat (three times), and the tune **once
+    more**. A clean cold take skips all three; its place is taken by a review, or by a drill on new chords.
+  - *The chord drill in the list* is ticked when each of its chords has a clean day, or after four rounds. Each
+    round asks for the chord in another order (drills 13 to 16: 1 3 5 7, from the top, from the third, a new order
+    every bar), so a chord is learned by its notes and not as one shape under the hand.
+  - *The drill for the tune* is the list's, not yours: a ladder of sixteen drills, A1 to E1, built from bars and
+    frames that players and teachers use (the research is `reports/Walking bass drill patterns.md` in the
+    practice-calendar repo, not committed). **A**, land on the next chord by a step with the root on beat 1: triad
+    then a half step above the next note; the same from below; 1 2 3 5; 1 7 6 5; 1 2 and two half steps up; a double
+    approach. **B**, turn the bar round: 1 7 5 3; up one bar and down the next; four different bars in a row.
+    **C**, off the root: the fifth on beat 1; the third on beat 1; 3 5 1 7; the nearest chord tone and keep going.
+    **D**, two-bar shapes: arpeggio then an exit bar; root up to the fifth and back down. **E1**, the frame real
+    lines keep: triad note, anything, chord tone, half step into the next. The tune stays on one drill until the
+    cold take has been nine in ten right (first tries, in Step Mode) on three separate days; the next session is
+    then on the next drill. The card shows which drill and how many good days. The tune is played timed or in
+    Step Mode, whichever was set before the list was started. All sixteen are in the drill list for free practice
+    too.
+  - *No builder in a list item.* Opened from the list, the practice page shows the tune, the bars and the drill
+    on one line and hides the song picker and the drill builder. *Free practice ›* shows them.
+  - *Nothing goes by the date.* The list is the next session. It waits, untouched or half done, for as long as
+    it takes, and a new one is made only when the last is finished (the next day you open the app, or at once
+    with *Another session now*). After more than a week away the next list is review only: learned tunes and the
+    current tune once through, with no cold take and nothing new.
+  - *Learned tunes* come back for a review, once through, two sessions later; then four, eight and sixteen
+    sessions apart while the review is clean, and the next session after one with a miss.
+  - *The grid.* A square fills by a third for each clean day and is green at three. Red: missed or slow last
+    time. Ringed: the squares of the tune you are on. Dashed: known, and not played for a week. A dot: gained a
+    clean day in this session. Kept in this browser only (`walking-trainer:plan`); *Clear* under *Chords to work
+    on* forgets it along with the chord record.
+- **Chord drill.** The first entry of the song list, "★ Chord drill", is not a tune: it is a round of chords
+  picked from the ones still to be learned, one to a bar. *Chord drill on anything* under the grid sets it up in one
+  tap: Step Mode, drill **13 · The chord: 1 3 5 7** (root, third, fifth, seventh, one a beat) and 8 bars. The
+  same answers are also recorded in every other song and drill.
+  - *What is recorded.* Each chord is kept by its root and its notes (C7 and C7♭9 are one chord here, G7 another),
+    day by day: answers, how many were right first time, and the time from the note before (Step Mode only) or
+    the take's verdict (timed takes). Kept in this browser only (`walking-trainer:recall`).
+  - *Known.* A chord is known after three separate days on which its last answers (three at least) were all
+    right first time and quick. Quick is 3.0 s to begin with; once eight chords have been timed it is one and a
+    half times the median of your quicker half, never under 1.5 s or over 4 s. One good day does not make a
+    chord known: recall that holds on a later day is what counts. A known chord comes back for a check after a
+    week.
+  - *The round.* Chords missed or slow last time come first (up to half the round), then chords being learned
+    that have not been played today, then known chords due a check, then at most three new chords, taken in the
+    order of how often each kind turns up in the songs. The round is filled by repeating them, never the same
+    chord twice running. Pressing *Start* after a finished round deals a new one.
+  - *A miss.* In Step Mode the chord's card opens at the first wrong note and closes on the right one, so the
+    answer is seen and then played. In the chord drill the missed chord also comes back two bars later (three if
+    it is already there), in place of what was there, twice a round at most.
+  - *Every chord, by root.* In the Today card: one square for each of the seven common kinds of chord (7, m7, △7, 6,
+    ø7, m6, °7: 95 of every 100 chords in the songs) on each of the twelve roots, 84 in all. The chord drill
+    deals only these. Rarer kinds (plain triads, sus, 7♯5, m△7) are still recorded under *Chords to work on* when
+    a song brings them. Tapping a square opens the chord's card.
+  - Degrees on chords without a third or seventh: on a sus chord the **3** box takes the fourth, and on a sixth
+    chord the **7** box takes the sixth.
 - **Building a drill.** The drill is drawn under the picker as a strip of slash notes, one for each beat that has
   a note, with the mark of its rule in blue above it (the "boxes" in the text below are these notes). Under the
   strip is the list of rules, each with its mark and its name, in a box that scrolls: tap a note, then tap its
@@ -204,10 +270,9 @@ drills, progress and answer times stay on the device they were made on.
 
 ## Using it
 
-The **Settings** (Score, Pattern, Root notes, Recording) fold away. In a wide window they're a
-drawer on the left, closed to a thin strip until you open it; in a narrow one
-they fold out at the bottom, under Progress. Each remembers whether you left
-it open. The Progress card always sits below the score.
+The **Settings** (Score, Pattern, Root notes, Recording) are on a page of their own, opened with the ⚙ on
+the top line of the home page and of the practice page. The Progress card sits below the score on the
+practice page.
 
 1. **Practice on → Standards** (default; the switch and song picker sit above the score) — pick one of the 152 iReal Pro charts
    from `song-practice/songs/Songs.html` (or **Random song**). The sheet shows the
