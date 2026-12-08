@@ -61,8 +61,10 @@ latency calibration, note detection and timing report.
     then on the next drill. The card shows which drill and how many good days. The tune is played timed or in
     Step Mode, whichever was set before the list was started. All sixteen are in the drill list for free practice
     too.
-  - *No builder in a list item.* Opened from the list, the practice page shows the tune, the bars and the drill
-    on one line and hides the song picker and the drill builder. *Free practice ›* shows them.
+  - *No builder in a list item.* Opened from the list, the practice page hides the song picker and the drill
+    builder, and says above the score what the item asks for: the drill's name, the tune and its bars, then one
+    icon for every beat of the drill, bar by bar (the same icons the score puts over the notes), with what each
+    icon means under them. *Free practice ›* shows the picker and the builder.
   - *Nothing goes by the date.* The list is the next session. It waits, untouched or half done, for as long as
     it takes, and a new one is made only when the last is finished (the next day you open the app, or at once
     with *Another session now*). After more than a week away the next list is review only: learned tunes and the
@@ -73,6 +75,12 @@ latency calibration, note detection and timing report.
     time. Ringed: the squares of the tune you are on. Dashed: known, and not played for a week. A dot: gained a
     clean day in this session. Kept in this browser only (`walking-trainer:plan`); *Clear* under *Chords to work
     on* forgets it along with the chord record.
+- **Click and Drums.** Two switches in the top bar of the practice page, for timed takes. *Click* is the metronome
+  all through the take (off: the count-in only; the same setting as *Metronome during take* under Settings,
+  Recording, where its volume is). *Drums* plays a recorded drum loop from bar 1 to the end; the count-in stays
+  clicks. There are four loops, recorded at 80, 100, 120 and 180 (`drums/`, the ones the song practice app uses),
+  and the nearest is shifted in speed to the tempo. 4/4 tunes only. With a microphone, wear headphones, or the
+  drums are heard as notes; a direct USB input does not hear them. Step Mode has no tempo, so neither applies.
 - **Chord drill.** The first entry of the song list, "★ Chord drill", is not a tune: it is a round of chords
   picked from the ones still to be learned, one to a bar. *Chord drill on anything* under the grid sets it up in one
   tap: Step Mode, drill **13 · The chord: 1 3 5 7** (root, third, fifth, seventh, one a beat) and 8 bars. The
@@ -493,6 +501,7 @@ sign rather than replaying everything before the coda.
   short notes don't cross beats, syncopation only on off-beat eighths; song
   bars are filled chord-span by chord-span).
 - `songs.js`, `tools/build-songs.js` — the standards and their builder.
+- `drums/` — four 4/4 drum loops (four bars each), copied from the song practice app.
 - `js/notation.js` — VexFlow slash-notation rendering (`vendor/vexflow.js`, v4.2.2).
 - `js/audio.js` — metronome, piano (song-practice's: a Tone.js Sampler over the
   Salamander Grand, release 1.2 s, −3 dB, bus 0.4, Tone.Reverb 2.2 s / 0.18 wet;

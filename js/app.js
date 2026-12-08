@@ -26,7 +26,7 @@
     dotted: false, phrase: 'call', countDots: true, showCursor: true, view: 'staff', viewPicked: false, source: 'song', song: 'Autumn Leaves',
     drill: 'free', rules: ['any', 'any', 'any', 'any'], customDrills: [], drillEdits: {}, judgeTiming: false, stepMode: false, autoNext: false, stepPlayback: true, level: 2, meter: '4/4', measures: 4, songBars: 8, drawerOpen: false, panelOpen: false, tempo: 80, tempoCustom: false, customTempo: 0, roots: [0], maxRoots: 2,
     input: 'mic', metronome: true, hearPattern: false, hearChords: false, checkPitch: true, countIn: 1,
-    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, leadVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
+    micDevice: '', micDeviceLabel: '', deviceLatency: {}, clickVol: 25, clickVolSet: 2, clickMode: 'beats', listenTone: 'root', drums: false, recNewSong: false, recNewRhythm: false, swing: 0.5, progressFilter: 'setup', progressMetric: 'sd', backingVol: 100, leadVol: 100, tolMs: 50, sensitivity: 0.5, checkLength: true, minHold: 75, latency: { mic: 0, midi: 0, keys: 0 },
   });
 
   function load() {
@@ -299,6 +299,8 @@
     $('btn-latency-take').onclick = latencyFromTake;
     $('step-back').onclick = stepBack;
     $('step-again').onclick = stepReplay;
+    $('metronome-top').onchange = () => { settings.metronome = $('metronome-top').checked; changed(false); };
+    $('drums').onchange = () => { settings.drums = $('drums').checked; changed(false); if (settings.drums) RP.audio.drumsReady(settings.tempo).catch(() => {}); };
     $('step-mode').onchange = () => { stop(); settings.stepMode = $('step-mode').checked; changed(false); };
     $('judge-timing').onchange = () => { settings.judgeTiming = $('judge-timing').checked; changed(false); if (lastTake && review) { review.noLane = !settings.judgeTiming; draw(); showReport(lastTake); } };
     // Controls and buttons that only matter when timing is judged.
@@ -510,6 +512,7 @@
     document.querySelector('label[for=tempo]').textContent = !songMode && settings.meter === '6/8' ? '♩. =' : '♩ =';
     $('inputs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === settings.input));
     $('metronome').checked = settings.metronome;
+    $('metronome-top').checked = settings.metronome; $('drums').checked = !!settings.drums;
     $('hear-pattern').checked = settings.hearPattern;
     $('hear-chords').checked = settings.hearChords;
     $('check-pitch').checked = settings.checkPitch;
@@ -708,6 +711,8 @@
       RP.audio.click(audio.out, t0 + sw(u) * spu, level);
       clicks.push({ t: t0 + sw(u) * spu, level });
     }
+    // Drums from bar 1 to the end, in 4/4 (the loops are in four); the count-in stays clicks.
+    const drummed = !!opts.drums && !m.compound && m.units / m.beat === 4 && RP.audio.drums(audio.out, tempo, start, end);
     if (opts.patternAudio || opts.chordsAudio) {
       const piano = opts.backing && audio.backing ? audio.backing : audio.out;
       const notes = pat.events.filter((e) => !e.rest && !e.tie && e.root !== null && e.root !== undefined);
@@ -730,7 +735,7 @@
       }
     }
     const unitAt = (t) => RP.rhythm.unswingUnits((t - start) / spu, m, swing); // time → written position
-    return { t0, start, end, spu, tempo, swing, countIn: opts.countIn, noteAt, noteEnd, unitAt, clicks };
+    return { t0, start, end, spu, tempo, swing, countIn: opts.countIn, noteAt, noteEnd, unitAt, clicks, drums: drummed };
   }
 
   // Semitones above the root for the chord tone to play on a note. Songs give
@@ -1310,10 +1315,13 @@
     draw();
     $('take-bar').classList.add('hidden');
     if (settings.stepMode) { stepBegin(); return; }
-    if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — type the notes along after the count-in…' : 'Recording — play along after the count-in…');
+    let noDrums = false;
+    if (settings.drums) { try { await RP.audio.drumsReady(settings.tempo); } catch (e) { noDrums = true; } }
+    if (noDrums) setStatus('The drum loop could not be loaded, so this take has none.', true);
+    else if (!pianoProblem) setStatus(settings.input === 'keys' ? 'Recording — type the notes along after the count-in…' : 'Recording — play along after the count-in…');
     startRun('record', {
       tempo: settings.tempo, swing: settings.swing, countIn: settings.countIn,
-      metronome: settings.metronome, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, clickMode: settings.clickMode, onStart: beginCapture,
+      metronome: settings.metronome, drums: settings.drums, patternAudio: settings.hearPattern, chordsAudio: settings.hearChords, clickMode: settings.clickMode, onStart: beginCapture,
     }, pattern);
   }
 
@@ -1857,6 +1865,16 @@
     document.body.classList.toggle('planned', !todayOpen && planMode);
     const dname = (id) => (allDrills().find((d) => d.id === id) || { name: id }).name;
     $('today-drill').innerHTML = v.tune ? `Drill for the tune: <b>${esc(dname(v.drill))}</b> · ${v.drillDays} of ${v.drillNeed} good days` : '';
+    // Above the score: what this item asks for. The drill's name, then one icon for every beat (the same icons the
+    // score puts over the notes), bar by bar, and under them what each icon means.
+    if (planMode && !todayOpen) {
+      const codes = RP.walking.cleanRules(settings.rules).filter((r) => !/^s[234]$/.test(r)), seen = [];
+      const bars = []; for (let i = 0; i < codes.length; i += 4) bars.push(codes.slice(i, i + 4));
+      codes.forEach((r) => { if (!seen.includes(r)) seen.push(r); });
+      $('plan-what').innerHTML = `<p class="pw-name">${esc(currentDrill().name)}<small>${esc(settings.song)} · ${esc($('song-range').textContent)}${bars.length > 1 ? ` · the drill is ${bars.length} bars long and repeats` : ' · the same in every bar'}</small></p>`
+        + '<div class="pw-bars">' + bars.map((b) => '<div class="pw-bar">' + b.map((r, k) => `<span class="pw-beat" title="Beat ${k + 1}: ${esc(ruleName(r))}"><i>${k + 1}</i>${RP.icons.svg(r, 22)}</span>`).join('') + '</div>').join('') + '</div>'
+        + '<ul class="pw-key">' + seen.map((r) => `<li>${RP.icons.svg(r, 15)}<span>${esc(ruleName(r))}</span></li>`).join('') + '</ul>';
+    } else $('plan-what').innerHTML = '';
     $('plan-line').innerHTML = planMode ? `<b>${esc(settings.song)}</b> · ${esc($('song-range').textContent)} · ${esc(currentDrill().name)}` : '';
     $('today-toggle').textContent = todayOpen ? 'Free practice ›' : '‹ Today';
     $('today-toggle').title = todayOpen ? 'The practice page as it is, with no item of the list' : 'Back to the list and the grid';

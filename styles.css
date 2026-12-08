@@ -519,5 +519,18 @@ body.settings-page .drawer-toggle { display: none !important; }
 .today-drill { margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
 /* A list item is played with the drill the list gives: no song picker and no drill builder, only what it is. */
 .plan-line { display: none; margin: 0; font-size: .9rem; }
-body.planned .plan-line { display: block; }
 body.planned .practice-on .song-pick, body.planned #drill-build, body.planned #sources, body.planned #rec-new-song-label { display: none !important; }
+
+/* What a list item asks for, above the score: the tune, the drill's name, and its rules as a row of icons. */
+.plan-what { display: none; margin-top: 8px; }
+body.planned .today.mini .plan-what { display: block; }
+.pw-name { margin: 0 0 6px; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+.pw-name small { display: block; font-weight: 400; color: var(--muted); font-size: .85rem; }
+.pw-bars { display: flex; flex-wrap: wrap; gap: 6px 0; }
+.pw-bar { display: grid; grid-template-columns: repeat(4, minmax(38px, 1fr)); flex: 1 1 170px; max-width: 260px; border-left: 2px solid var(--text); padding: 2px 4px; }
+.pw-bar:last-child { border-right: 2px solid var(--text); }
+.pw-beat { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--accent); }
+.pw-beat i { font-style: normal; font-size: .7rem; color: var(--muted); }
+.pw-key { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: var(--muted); }
+.pw-key li { display: flex; align-items: center; gap: 6px; }
+.pw-key .rule-icon { color: var(--accent); flex: 0 0 auto; }
