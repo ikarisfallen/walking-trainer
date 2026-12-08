@@ -82,6 +82,10 @@
     { id: 'arpd', name: '14 · The chord from the top: 7 5 3 1', rules: ['7', '5', '3', '1'] },
     { id: 'arp3', name: '15 · The chord from the third: 3 5 7 1', rules: ['3', '5', '7', '1'] },
     { id: 'arpx', name: '16 · The chord, a new order every bar', rules: ['1', '3', '5', '7', '7', '5', '3', '1', '3', '7', '1', '5', '5', '1', '7', '3'] },
+    // Two drills a shape under the hand cannot answer. Their rules are dealt afresh every time (freshRules): the
+    // ones written here are only what the list shows before that. `per`: the notes per bar the drill is played with.
+    { id: 'one', per: 1, random: true, name: '17 · One note: a different degree of the chord every bar', rules: ['3', 'any', 'any', 'any', '7', 'any', 'any', 'any', '1', 'any', 'any', 'any', '5', 'any', 'any', 'any'] },
+    { id: 'arpr', random: true, name: '18 · The chord, in a random order every bar', rules: ['1', '5', '7', '3', '7', '3', '1', '5', '3', '1', '5', '7', '5', '7', '3', '1'] },
     // The walking ladder: sixteen bars and frames that players and teachers use, in the order Today's list works
     // through them (reports/Walking bass drill patterns.md in the practice-calendar repo). A: land on the next chord
     // by a step, root on beat 1. B: turn the bar round. C: off the root. D: two-bar shapes. E: the frame real lines
@@ -738,5 +742,15 @@
     return !!b && b.known && ruleOf(rules, b) === 'd10';
   }
 
-  RP.walking = { markOf, isDir, flipRules, wantsDouble, HINT, scalesOf, spell, answerInfo, barHints, stepWant, DRILLS, RULES, analyse, describe, cleanRules, barsIn, codes, shortBoxes, degreeName, degreeSemis, stepCheck, isTarget, isLead, upcomingTarget };
+  // New rules for a drill marked `random`, four bars of them; null for any other drill.
+  // 'one': one note a bar (box 1), the four degrees in a shuffled order. 'arpr': 1 3 5 7 in a different order in
+  // every bar, never 1 3 5 7 itself and never the same order twice running.
+  function freshRules(id, rnd) {
+    rnd = rnd || Math.random;
+    const D = ['1', '3', '5', '7'], sh = () => { const a = D.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    if (id === 'one') return [].concat(...sh().map((d) => [d, 'any', 'any', 'any']));
+    if (id === 'arpr') { const out = []; let prev = D.join(); for (let guard = 0; out.length < 16 && guard < 500; guard++) { const p = sh(); if (p.join() === prev || p.join() === D.join()) continue; prev = p.join(); out.push(...p); } return out.length === 16 ? out : null; }
+    return null;
+  }
+  RP.walking = { freshRules, markOf, isDir, flipRules, wantsDouble, HINT, scalesOf, spell, answerInfo, barHints, stepWant, DRILLS, RULES, analyse, describe, cleanRules, barsIn, codes, shortBoxes, degreeName, degreeSemis, stepCheck, isTarget, isLead, upcomingTarget };
 })(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

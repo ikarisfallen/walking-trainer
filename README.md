@@ -46,9 +46,14 @@ latency calibration, note detection and timing report.
     fills in the rest of the list: a **chord drill** on the tune's chords that were missed or have no clean day
     yet today (six at most), a **loop** of the four bars where the misses sat (three times), and the tune **once
     more**. A clean cold take skips all three; its place is taken by a review, or by a drill on new chords.
-  - *The chord drill in the list* is ticked when each of its chords has a clean day, or after four rounds. Each
-    round asks for the chord in another order (drills 13 to 16: 1 3 5 7, from the top, from the third, a new order
-    every bar), so a chord is learned by its notes and not as one shape under the hand.
+  - *The chord drill in the list* is ticked when each of its chords has a clean day, or after four rounds. The
+    rounds differ, so that a chord is learned by its notes and not as a shape under the hand: round 1 is 1 3 5 7
+    (drill 13), to meet the chord; round 2 asks for **one note** of each chord, a degree dealt for each bar (drill
+    17, a whole note a bar); round 3 is the chord in a **random order** in every bar (drill 18); round 4 is one
+    note again. Answers in drill 13 are not filed in the grid: only rounds a shape cannot answer move a square.
+    Drills 17 and 18 are dealt afresh every time they are picked and at every new round; both are in the drill
+    list for free practice (17 sets *Notes per bar* to 1, and leaving it sets 4 again). *Chord drill on anything*
+    under the grid uses drill 17.
   - *The drill for the tune* is the list's, not yours: a ladder of sixteen drills, A1 to E1, built from bars and
     frames that players and teachers use (the research is `reports/Walking bass drill patterns.md` in the
     practice-calendar repo, not committed). **A**, land on the next chord by a step with the root on beat 1: triad

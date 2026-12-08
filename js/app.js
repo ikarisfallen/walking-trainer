@@ -145,7 +145,7 @@
         changed(false);
       };
     });
-    $('drill').onchange = () => { settings.drill = $('drill').value; settings.rules = currentDrill().rules.slice(); nameTyped = false; changed(false); };
+    $('drill').onchange = () => { const per = notesPer(); pickDrill($('drill').value); changed(per !== notesPer()); };
     $('drill-name').oninput = () => { nameTyped = true; };
     $('drill-save-new').onclick = saveDrillAsNew;
     $('drill-update').onclick = updateDrill;
@@ -328,7 +328,7 @@
     return built.concat((settings.customDrills || []).map((d) => ({ id: d.id, name: d.name, rules: RP.walking.cleanRules(d.rules), custom: true })));
   }
   const currentDrill = () => { const list = allDrills(); return list.find((d) => d.id === settings.drill) || list[0]; };
-  const rulesChanged = (d) => !d.special && settings.rules.join() !== RP.walking.cleanRules(d.rules).join();
+  const rulesChanged = (d) => !d.special && !d.random && settings.rules.join() !== RP.walking.cleanRules(d.rules).join();
   let nameTyped = false; // a name typed into the box is kept until a drill is picked or saved
 
   function saveDrillAsNew() {
@@ -1212,7 +1212,7 @@
     if (!st.redo) {
       const info = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), ch = info && info.place !== 'into' && RP.chords.asksChord(info.rule) ? chordAt(run.pat, run.pat.events[info.at]) : null;
       // Chords to work on: right at the first try or not, and how long the answer took (the first note of a go is not timed).
-      if (ch) RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok: st.tries === 0, ms: st.since !== null ? nowMs - st.since : undefined });
+      if (ch) RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, noRecall: settings.drill === 'arp', ok: st.tries === 0, ms: st.since !== null ? nowMs - st.since : undefined });
     }
     if (st.since !== null && !st.redo && RP.speed) {
       const info = RP.walking.answerInfo(run.pat, st.notes.length, settings.rules), ch = info && chordAt(run.pat, run.pat.events[info.at]);
@@ -1290,7 +1290,7 @@
     if (again === true) {
       // keep the pattern
     } else if (onDrill) {
-      if (lastTake || lastStep || (review && Object.keys(review.notes || {}).length)) { planOrder(); newPattern(); } // the round on screen has been played: Start makes the next one
+      if (lastTake || lastStep || (review && Object.keys(review.notes || {}).length)) { planOrder(); newPattern(); drawToday(); } // the round on screen has been played: Start makes the next one
     } else if (settings.recNewSong && songMode) {
       const others = TUNES.filter((x) => x.title !== settings.song);
       settings.song = others[Math.floor(Math.random() * others.length)].title;
@@ -1552,7 +1552,7 @@
       const b = beatAt.get(+i), ch = b && chordAt(r.pat, r.pat.events[+i]);
       if (!mk.rule || !RP.chords.asksChord(mk.rule) || !b || b.midi === null || !b.known || !ch || !(ch.tones || []).length) continue;
       const ok = RP.chords.knew(mk.rule, b, mk.ok), key = String(ch.label).split('/')[0];
-      RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok });
+      RP.chords.add({ label: ch.label, root: ch.root, tones: ch.tones, ok, noRecall: settings.drill === 'arp' });
       const t = tally.get(key) || { chord: ch, n: 0, miss: 0 }; t.n++; if (!ok) t.miss++; tally.set(key, t);
     }
     rep.chordMiss = [...tally.values()].filter((t) => t.miss >= 2).sort((p, q) => q.miss / q.n - p.miss / p.n || q.miss - p.miss);
@@ -1814,15 +1814,21 @@
   // The item being played, if any: set by tapping it in the list, dropped when it is ticked.
   // planMode: the practice page was opened from the list, so its tune and drill are the list's and the builder is hidden.
   let planItem = null, todayOpen = true, planPrev = null, planMode = false, settingsOpen = false;
-  const ARP_ORDER = ['arp', 'arpd', 'arp3', 'arpx'];
+  const ARP_ORDER = ['arp', 'one', 'arpr', 'one'];
   const planActive = () => (planItem ? RP.plan.view(TUNES).items.find((x) => x.id === planItem && !x.done) || null : null);
   const planSong = (it) => (it.kind === 'drill' || it.kind === 'fresh' ? DRILL_SONG : it.song);
-  const pickDrill = (id) => { settings.drill = id; settings.rules = currentDrill().rules.slice(); nameTyped = false; };
-  // Today's chord drill asks for the chord in another order each round (1 3 5 7, then from the top, from the third,
-  // then a new order every bar), so it is not learned as one shape under the hand.
+  // Select a drill. A random one is dealt afresh; one written for a note a bar sets that, and leaving it sets four again.
+  function pickDrill(id) {
+    settings.drill = id; nameTyped = false;
+    const d = currentDrill();
+    settings.rules = RP.walking.freshRules(d.id) || d.rules.slice();
+    if (d.per) { settings.notesPer = d.per; settings.perFrom = d.id; } else if (settings.perFrom) { settings.notesPer = 4; settings.perFrom = null; }
+  }
+  // Today's chord drill changes each round: 1 3 5 7 to meet the chord, then one note of it (a degree picked for
+  // each bar), then the chord in a random order, then one note again. Only the first can be played as a shape.
   function planOrder() {
     const it = planActive();
-    if (!it || it.kind !== 'drill') return;
+    if (!it || (it.kind !== 'drill' && it.kind !== 'fresh')) { if (currentDrill().random) { pickDrill(settings.drill); save(); syncUI(); } return; }
     pickDrill(ARP_ORDER[it.count % ARP_ORDER.length]); save(); syncUI();
   }
   // Set an item up: its tune, bars and drill. Nothing starts until Start is pressed.
@@ -1830,22 +1836,22 @@
     const it = RP.plan.view(TUNES).items.find((x) => x.id === id);
     if (!it || it.done) return;
     stop(); cmdStop();
-    if (!planPrev) planPrev = { stepMode: settings.stepMode, songBars: settings.songBars, drill: settings.drill, rules: settings.rules.slice() };
+    if (!planPrev) planPrev = { stepMode: settings.stepMode, songBars: settings.songBars, drill: settings.drill, rules: settings.rules.slice(), notesPer: settings.notesPer, perFrom: settings.perFrom || null };
     planItem = id; planMode = true; RP.plan.begin(TUNES, id);
     settings.source = 'song'; settings.song = planSong(it); settings.recNewSong = false;
     if (it.kind === 'drill' || it.kind === 'fresh') {
       settings.stepMode = true; settings.songBars = 8;
-      pickDrill(it.kind === 'drill' ? ARP_ORDER[it.count % ARP_ORDER.length] : 'arp');
+      pickDrill(ARP_ORDER[it.count % ARP_ORDER.length]);
     } else {
       // The tune is played timed or step by step, as it was before the list, with the drill the list is on.
       settings.stepMode = planPrev.stepMode; settings.songBars = it.kind === 'loop' ? it.n : 0;
-      pickDrill(RP.plan.view(TUNES).drill);
+      pickDrill(RP.plan.view(TUNES).drill); settings.notesPer = 4; settings.perFrom = null;
     }
     changed(true);
     setPage(false);
     $('paper-wrap').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    const how = { cold: 'Cold take: press Start and play the tune once through, without looking anything up first.', drill: 'Chord drill: press Start. Each round asks for the chord in another order; a missed chord shows its notes.',
-      loop: 'These four bars, three times: press Start, then Again.', again: 'Once through the tune: press Start.', review: 'A tune you have learned, once through: press Start.', fresh: 'New chords: press Start, then play each chord 1 3 5 7.' };
+    const how = { cold: 'Cold take: press Start and play the tune once through, without looking anything up first.', drill: 'Chord drill: press Start. Round 1 is 1 3 5 7. After that: one note of each chord, then the chord in a random order, then one note again. A missed chord shows its notes.',
+      loop: 'These four bars, three times: press Start, then Again.', again: 'Once through the tune: press Start.', review: 'A tune you have learned, once through: press Start.', fresh: 'New chords: press Start. Round 1 is 1 3 5 7, to meet them; round 2 asks for one note of each.' };
     setStatus(how[it.kind]);
   }
   // A take or a step run has ended: it counts for the item being played, if the song on screen is still that item's.
@@ -1856,7 +1862,7 @@
     if (!res.done) return;
     planItem = null;
     const v = RP.plan.view(TUNES);
-    if (v.finished && planPrev) { settings.stepMode = planPrev.stepMode; settings.songBars = planPrev.songBars; settings.drill = planPrev.drill; settings.rules = planPrev.rules.slice(); planPrev = null; save(); syncUI(); }
+    if (v.finished && planPrev) { settings.stepMode = planPrev.stepMode; settings.songBars = planPrev.songBars; settings.drill = planPrev.drill; settings.rules = planPrev.rules.slice(); settings.notesPer = planPrev.notesPer; settings.perFrom = planPrev.perFrom; planPrev = null; save(); syncUI(); }
   }
   function drawToday() {
     const v = RP.plan.view(TUNES), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1871,10 +1877,11 @@
     // score puts over the notes), bar by bar, and under them what each icon means.
     if (planMode && !todayOpen) {
       const codes = RP.walking.cleanRules(settings.rules).filter((r) => !/^s[234]$/.test(r)), seen = [];
+      const per = notesPer(), shown = (k) => per === 4 || k === 0 || (per === 2 && k === 2);
       const bars = []; for (let i = 0; i < codes.length; i += 4) bars.push(codes.slice(i, i + 4));
-      codes.forEach((r) => { if (!seen.includes(r)) seen.push(r); });
+      codes.forEach((r, i) => { if (shown(i % 4) && !seen.includes(r)) seen.push(r); });
       $('plan-what').innerHTML = `<p class="pw-name">${esc(currentDrill().name)}<small>${esc(settings.song)} · ${esc($('song-range').textContent)}${bars.length > 1 ? ` · the drill is ${bars.length} bars long and repeats` : ' · the same in every bar'}</small></p>`
-        + '<div class="pw-bars">' + bars.map((b) => '<div class="pw-bar">' + b.map((r, k) => `<span class="pw-beat" title="Beat ${k + 1}: ${esc(ruleName(r))}"><i>${k + 1}</i>${RP.icons.svg(r, 22)}</span>`).join('') + '</div>').join('') + '</div>'
+        + '<div class="pw-bars">' + bars.map((b) => '<div class="pw-bar">' + b.map((r, k) => !shown(k) ? '<span class="pw-beat"></span>' : `<span class="pw-beat" title="Beat ${k + 1}: ${esc(ruleName(r))}"><i>${k + 1}</i>${RP.icons.svg(r, 22)}</span>`).join('') + '</div>').join('') + '</div>'
         + '<ul class="pw-key">' + seen.map((r) => `<li>${RP.icons.svg(r, 15)}<span>${esc(ruleName(r))}</span></li>`).join('') + '</ul>';
     } else $('plan-what').innerHTML = '';
     $('plan-line').innerHTML = planMode ? `<b>${esc(settings.song)}</b> · ${esc($('song-range').textContent)} · ${esc(currentDrill().name)}` : '';
@@ -1948,11 +1955,11 @@
   $('recall-start').onclick = () => {
     planItem = null; planMode = false; setPage(false);
     settings.source = 'song'; settings.song = DRILL_SONG; settings.stepMode = true;
-    settings.drill = 'arp'; settings.rules = currentDrill().rules.slice();
+    pickDrill('one');
     if (!settings.songBars || settings.songBars > 16) settings.songBars = 8;
     changed(true);
     $('paper-wrap').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    setStatus('Chord drill: press Start, then play each chord 1 3 5 7. A missed chord shows its notes and comes back two bars on.');
+    setStatus('Chord drill: press Start, then play the one note asked for in each bar. A missed chord shows its notes and comes back two bars on.');
   };
   $('weak-list').addEventListener('click', (ev) => {
     const row = ev.target.closest('.weak-row'); if (!row) return;

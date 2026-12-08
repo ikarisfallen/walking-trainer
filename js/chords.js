@@ -38,7 +38,9 @@
     it.last = Date.now();
     data[c.quality] = it;
     try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { return false; }
-    recallAdd(a);
+    // noRecall: an answer that says nothing about knowing the chord by root (drill 13, 1 3 5 7 in order, which a
+    // shape under the hand can play). It still counts for the kind of chord above.
+    if (!a.noRecall) recallAdd(a);
     return true;
   }
 
