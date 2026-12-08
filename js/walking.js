@@ -20,7 +20,7 @@
     ['any', '(any)', ''],
     ['1', '1', G1], ['3', '3', G1], ['5', '5', G1], ['7', '7', G1], ['2', '2', G1], ['4', '4', G1], ['6', '6', G1],
     ['tonen', 'chord tone (1 3 5 7), no repeat', G2], ['triadn', 'triad (1 3 5), no repeat', G2],
-    ['near', 'nearest triad', G3], ['nearc', 'nearest chord tone', G3], ['betw', 'chord tone between the last two notes', G3],
+    ['near', 'nearest triad', G3], ['nearc', 'nearest chord tone', G3], ['betw', 'chord tone between the last two notes', G3], ['betwt', 'triad note between the last two notes', G3],
     ['chrom', 'half step into next', G4], ['above', 'half step above next', G4], ['below', 'half step below next', G4],
     ['tu1', 'scale step above target', G5], ['td1', 'scale step below target', G5], ['tu2', '2 scale steps above target', G5], ['td2', '2 scale steps below target', G5],
     ['tca', 'half step above target', G5], ['tcb', 'half step below target', G5], ['tch', 'half step above or below target', G5], ['ts1', 'scale step above or below target', G5], ['ts2', '2 scale steps above or below target', G5],
@@ -51,7 +51,7 @@
   // doubled for two steps, ↕️ for either side; ½ in front means a half step instead of a scale step. The three
   // rules measured from the very next note use slanted arrows: ↘️ come down into it, ↗️ come up into it.
   const HINT = {
-    tonen: '◾', triadn: '🔺', near: '🧲🔺', nearc: '🧲◾', betw: '↔️◾',
+    tonen: '◾', triadn: '🔺', near: '🧲🔺', nearc: '🧲◾', betw: '↔️◾', betwt: '↔️🔺',
     chrom: '½➡️', above: '½↘️', below: '½↗️',
     d10: '1+10',
     ctu: '■↑', ctd: '■↓', tru: '▲↑', trd: '▲↓', lsu: '↑', lsd: '↓', lhu: '½↑', lhd: '½↓',
@@ -100,7 +100,7 @@
     const all = cleanRules(rules), r = codes(all), sh = shortBoxes(all);
     if (r.every((x) => x === 'any')) return 'Walk however you like. The report describes the line; nothing is marked right or wrong.';
     const DIRSAY = { ctu: 'a chord tone (1, 3, 5 or 7) higher than the note two beats back, by no more than an octave', ctd: 'a chord tone (1, 3, 5 or 7) lower than the note two beats back, by no more than an octave', tru: 'the root, third or fifth, higher than the note two beats back, by no more than an octave', trd: 'the root, third or fifth, lower than the note two beats back, by no more than an octave', lsu: 'the next scale note up from the note before', lsd: 'the next scale note down from the note before', lhu: 'a half step up from the note before', lhd: 'a half step down from the note before' };
-    const say = (x, last) => isDir(x) ? DIRSAY[x] : x === 'd10' ? 'the root with the third a tenth above it, plucked together' : x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'tonen' ? 'a chord tone (1, 3, 5 or 7) that is not the note you just played (another octave of it is fine)' : x === 'triadn' ? 'the root, third or fifth, but not the note you just played (another octave of it is fine)' : x === 'near' ? 'the root, third or fifth nearest to the note before (any octave; measured inside F1 to A4)' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before (any octave; measured inside F1 to A4)' : x === 'betw' ? 'a chord tone (1, 3, 5 or 7) that lies between the last two notes (the nearest chord tone when none lies between)'
+    const say = (x, last) => isDir(x) ? DIRSAY[x] : x === 'd10' ? 'the root with the third a tenth above it, plucked together' : x === 'any' ? 'anything' : x === 'tone' ? 'a chord tone (1, 3, 5 or 7)' : x === 'triad' ? 'the root, third or fifth' : x === 'tonen' ? 'a chord tone (1, 3, 5 or 7) that is not the note you just played (another octave of it is fine)' : x === 'triadn' ? 'the root, third or fifth, but not the note you just played (another octave of it is fine)' : x === 'near' ? 'the root, third or fifth nearest to the note before (any octave; measured inside F1 to A4)' : x === 'nearc' ? 'the chord tone (1, 3, 5 or 7) nearest to the note before (any octave; measured inside F1 to A4)' : x === 'betw' ? 'a chord tone (1, 3, 5 or 7) that lies between the last two notes (the nearest chord tone when none lies between)' : x === 'betwt' ? 'the root, third or fifth, lying between the last two notes (the nearest of them when none lies between)'
       : x === 'chrom' ? `a half step above or below the ${last ? 'first note of the next bar' : 'next note'}` : x === 'above' ? `a half step above the ${last ? 'first note of the next bar' : 'next note'}`
         : x === 'below' ? `a half step below the ${last ? 'first note of the next bar' : 'next note'}` : isTarget(x) ? `${WANT[x]} the target` : `the ${ORD[x]} of the chord`;
     const bar = (four) => four.map((x, i) => `Beat ${i + 1}: ${say(x, i === 3)}.`).join(' ');
@@ -271,20 +271,22 @@
   // before this one (when there are several, any of them; `want` is the one closest to the last note). The two notes are taken as played (a fifth is a fifth, not a
   // fourth the other way); the answer may be in any octave. When no chord tone lies between them, or there are not yet two notes before this
   // one, it is the nearest chord tone to the last note instead. Returns { ok, why, want }.
-  function between(b, prev, prev2) {
+  // With `triad` (the rule "triad note between the last two notes") only the root, third and fifth count, in both cases.
+  function between(b, prev, prev2, triad) {
     if (b.midi === null || prev.midi === null) return { ok: false, why: 'not heard' };
     const inRange = (v) => { while (v > HIGHEST) v -= 12; while (v < LOWEST) v += 12; return v; };
     const p1 = inRange(prev.midi), p2 = prev2 && prev2.midi !== null && prev2.midi !== undefined ? prev2.midi + (p1 - prev.midi) : null;
-    const pcs = [0].concat(b.tones).map((t) => mod(b.root + t, 12)), cands = [];
+    const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8), what = triad ? 'triad note' : 'chord tone';
+    const pcs = (triad ? [0, third, fifth].filter((t) => t !== undefined) : [0].concat(b.tones)).map((t) => mod(b.root + t, 12)), cands = [];
     if (p2 !== null) for (let m = Math.min(p1, p2) + 1; m < Math.max(p1, p2); m++) if (pcs.includes(mod(m, 12)) && m >= LOWEST && m <= HIGHEST) cands.push(m);
     if (!cands.length) {
       // The fallback never takes the last note again, even when that note is a chord tone of this chord.
-      if (mod(b.midi - p1, 12) === 0) return { ok: false, mode: 'nearest', why: `${b.label} again: no chord tone lies between the last two notes, so the nearest one, but not the same note`, want: closest(pcs, p1, p1, HIGHEST) };
-      const n = nearest(b, prev, true); return { ok: n.ok, mode: 'nearest', why: n.why + (p2 === null ? '' : ' (no chord tone lies between the last two notes, so the nearest one)'), want: closest(pcs, p1, p1, HIGHEST) };
+      if (mod(b.midi - p1, 12) === 0) return { ok: false, mode: 'nearest', why: `${b.label} again: no ${what} lies between the last two notes, so the nearest one, but not the same note`, want: closest(pcs, p1, p1, HIGHEST) };
+      const n = nearest(b, prev, !triad); return { ok: n.ok, mode: 'nearest', why: n.why + (p2 === null ? '' : ` (no ${what} lies between the last two notes, so the nearest one)`), want: closest(pcs, p1, p1, HIGHEST) };
     }
     const want = cands.reduce((x, y) => (Math.abs(y - p1) < Math.abs(x - p1) ? y : x)), ok = cands.some((m) => mod(m - b.midi, 12) === 0); // any chord tone between them will do
     const isTone = pcs.includes(mod(b.midi, 12));
-    return { ok, want, mode: 'between', count: cands.length, why: ok ? `${b.label}, a chord tone between the last two notes` : !isTone ? `${b.label} is not a chord tone` : `${b.label} is not between the last two notes` };
+    return { ok, want, mode: 'between', count: cands.length, why: ok ? `${b.label}, a ${what} between the last two notes` : !isTone ? `${b.label} is not ${triad ? 'the root, third or fifth' : 'a chord tone'}` : `${b.label} is not between the last two notes` };
   }
 
   // Which of the four rules a beat uses. In 3/4 the last beat takes the fourth rule (the one that leads into the next
@@ -319,7 +321,7 @@
     if (!b.known) return null;
     const third = b.tones.find((t) => t === 3 || t === 4), fifth = b.tones.find((t) => t >= 6 && t <= 8);
     const pcs = (list) => list.filter((t) => t !== undefined).map((t) => mod(b.root + t, 12));
-    if (rule === 'betw') return prev && prev.midi !== null ? between(b, prev, prev2).want : null;
+    if (rule === 'betw' || rule === 'betwt') return prev && prev.midi !== null ? between(b, prev, prev2, rule === 'betwt').want : null;
     if (rule === 'near' || rule === 'nearc') return prev && prev.midi !== null ? closest(pcs(rule === 'nearc' ? [0].concat(b.tones) : [0, third, fifth]), prev.midi, prev.midi, HIGHEST) : null;
     if (rule === 'tonen' || rule === 'triadn') { return closest(pcs(rule === 'tonen' ? [0].concat(b.tones) : [0, third, fifth]), b.midi, prev && prev.midi !== null ? prev.midi : undefined); }
     if (rule === 'tone') return closest(pcs([0].concat(b.tones)), b.midi);
@@ -394,9 +396,9 @@
         const r = directional(rule, b, b.midi, prev ? prev.midi : null, b.back >= 0 ? beats[b.back].midi : null, b.label);
         if (r.free) return;
         out.push({ b, ok: r.ok, why: r.why });
-      } else if (rule === 'betw') {
+      } else if (rule === 'betw' || rule === 'betwt') {
         if (!prev || !b.known) return;
-        const r = between(b, prev, i > 1 ? beats[i - 2] : null);
+        const r = between(b, prev, i > 1 ? beats[i - 2] : null, rule === 'betwt');
         out.push({ b, ok: r.ok, why: r.why });
       } else if (rule === 'near' || rule === 'nearc') {
         if (!prev || !b.known) return;
@@ -435,9 +437,9 @@
     }
     if (rule === 'tone') return deg === 0 || b.tones.includes(deg);
     if (rule === 'triad') return deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
-    if (rule === 'betw') {
-      const chordTone = deg === 0 || b.tones.includes(deg);
-      return prevMidi === null || prevMidi === undefined ? chordTone : between(Object.assign({}, b, { midi, chordTone, label: '' }), { midi: prevMidi }, prev2Midi === null || prev2Midi === undefined ? null : { midi: prev2Midi }).ok;
+    if (rule === 'betw' || rule === 'betwt') {
+      const tri = rule === 'betwt', chordTone = deg === 0 || b.tones.includes(deg), r35 = deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7);
+      return prevMidi === null || prevMidi === undefined ? (tri ? r35 : chordTone) : between(Object.assign({}, b, { midi, chordTone, r35, label: '' }), { midi: prevMidi }, prev2Midi === null || prev2Midi === undefined ? null : { midi: prev2Midi }, tri).ok;
     }
     if (rule === 'near' || rule === 'nearc') {
       const r35 = deg === 0 || deg === third || deg === fifth || (fifth === undefined && deg === 7), chordTone = deg === 0 || b.tones.includes(deg), all = rule === 'nearc';
@@ -522,13 +524,14 @@
       return out;
     }
     if ((rule === 'near' || rule === 'nearc') && prev) { const n = nearest(b, prev, rule === 'nearc'); out.ok = n.ok; out.why = n.why; return out; }
-    if (rule === 'betw' && prev && b.known) { const n = between(b, prev, i > 1 ? { midi: played[i - 2] } : null); out.ok = n.ok; out.why = n.why; return out; }
+    if ((rule === 'betw' || rule === 'betwt') && prev && b.known) { const n = between(b, prev, i > 1 ? { midi: played[i - 2] } : null, rule === 'betwt'); out.ok = n.ok; out.why = n.why; return out; }
     out.ok = fits(b, midi, rule, prev ? prev.midi : null);
     out.why = rule === 'any' || !b.known ? (isLead(lead) ? 'a half step from the note before' : mine.length ? 'the note the approach was aiming at' : 'any note goes here')
       : rule === 'tonen' || rule === 'triadn' ? (out.ok ? `${name}, ${rule === 'tonen' ? 'a chord tone' : 'in the triad'}, not a repeat` : prev && midi === prev.midi ? `${name} again: the same note as the one before` : `${name} is not ${rule === 'tonen' ? 'a chord tone' : 'the root, third or fifth'}`)
       : rule === 'tone' ? (out.ok ? `${name}, a chord tone` : `${name} is not a chord tone`)
         : rule === 'triad' ? (out.ok ? `${name}, in the triad` : `${name} is not the root, third or fifth`)
         : rule === 'betw' ? (out.ok ? `${name}, a chord tone` : `${name} is not a chord tone`)
+        : rule === 'betwt' ? (out.ok ? `${name}, in the triad` : `${name} is not the root, third or fifth`)
         : rule === 'near' || rule === 'nearc' ? (out.ok ? `${name}, a target` : midi > HIGHEST ? `${name} is above A4, the top of the range for this rule` : `${name} is not ${rule === 'nearc' ? 'a chord tone' : 'the root, third or fifth'}`)
           : out.ok ? `${name}, the ${ORD[rule]}` : `${name} is not the ${ORD[rule]}`;
     return out;
@@ -682,15 +685,16 @@
     const evs = pattern.events.filter((e) => !e.rest && !e.tie), i = played.length;
     if (i < 1 || i >= evs.length) return null;
     const b = beatsOf(pattern, [], shortBoxes(rules))[i];
-    if (!b || !b.known || ruleOf(rules, b) !== 'betw') return null;
-    const r = between(Object.assign({}, b, { midi: played[i - 1], chordTone: true, label: '' }), { midi: played[i - 1] }, i > 1 ? { midi: played[i - 2] } : null);
+    const tri = b && ruleOf(rules, b) === 'betwt';
+    if (!b || !b.known || (ruleOf(rules, b) !== 'betw' && !tri)) return null;
+    const r = between(Object.assign({}, b, { midi: played[i - 1], chordTone: true, r35: true, label: '' }), { midi: played[i - 1] }, i > 1 ? { midi: played[i - 2] } : null, tri);
     if (r.want === null || r.want === undefined) return null;
     // For the fallback: which side of the last note the nearest chord tone is on. The nearest rule takes a chord
     // tone as far away as the closest one (or a whole step, if that is further), so both sides can count.
     let side = null;
     if (r.mode === 'nearest') {
       let p1 = played[i - 1]; while (p1 > HIGHEST) p1 -= 12; while (p1 < LOWEST) p1 += 12;
-      const pcs = [0].concat(b.tones).map((t) => mod(b.root + t, 12)), reach = (dir) => { for (let d = 1; d <= 11; d++) { const m = p1 + dir * d; if (m < LOWEST || m > HIGHEST) return 99; if (pcs.includes(mod(m, 12))) return d; } return 99; };
+      const pcs = (tri ? [0, b.tones.find((t) => t === 3 || t === 4), b.tones.find((t) => t >= 6 && t <= 8)].filter((t) => t !== undefined) : [0].concat(b.tones)).map((t) => mod(b.root + t, 12)), reach = (dir) => { for (let d = 1; d <= 11; d++) { const m = p1 + dir * d; if (m < LOWEST || m > HIGHEST) return 99; if (pcs.includes(mod(m, 12))) return d; } return 99; };
       const up = reach(1), down = reach(-1), lim = Math.max(2, Math.min(up, down));
       side = up <= lim && down <= lim ? 'either' : up <= lim ? 'above' : 'below';
     }

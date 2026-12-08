@@ -392,6 +392,16 @@ check('described', /not the note you just played \(another octave/.test(W.descri
 
 check('fallback: the last note again is refused, even as a chord tone (C D then D on Dm7)', [step(one, 'C3 D3', 'D3', BW), step(one, 'C3 D3', 'D4', BW), step(one, 'C3 D3', 'C3', BW), step(one, 'C3 D3', 'F3', BW)], [false, false, true, false]);
 
+console.log('-- triad note between the last two notes');
+const BT = ['any', 'any', 'betwt', 'any'];
+check('D up to A on Dm7: F is the triad note between', score(one, 'D3 A3 F3 C4  D3 B3 G3 D3', BT), '2/2');
+check('D up to C: F and A are between, either is taken', [score(one, 'D3 C4 A3 C4  D3 B3 G3 D3', BT), score(one, 'D3 C4 F3 C4  D3 B3 G3 D3', BT)], ['2/2', '2/2']);
+// G7 bar: G up to F, then D (the fifth) is between and in the triad. Dm7 bar: A up to D, the seventh C is between but not in the triad.
+check('the seventh between the two notes is taken by the chord-tone rule and refused by the triad rule', [step(one, 'A3 D4', 'C4', BW), step(one, 'A3 D4', 'C4', BT)], [true, false]);
+check('with only the seventh between, the triad rule wants the nearest triad note, not the same note', [step(one, 'A3 D4', 'F4', BT), step(one, 'A3 D4', 'D4', BT), step(one, 'A3 D4', 'A3', BT)], [true, false, false]);
+check('the reason names the triad', W.stepCheck(one, [midi('D3'), midi('A3')], midi('C4'), BT).why, '♭7 is not the root, third or fifth');
+check('the blue label: D then A wants F, between; A then D has none between', [W.stepWant(one, [midi('D3'), midi('A3')], BT).mode, W.stepWant(one, [midi('A3'), midi('D4')], BT).mode, W.stepWant(one, [midi('A3'), midi('D4')], BW).mode], ['between', 'nearest', 'between']);
+check('its mark and its description', [W.HINT.betwt, /root, third or fifth, lying between the last two notes/.test(W.describe(BT))], ['↔️🔺', true]);
 console.log('-- the note the between rule wants, for the blue label');
 const sw = (before, rules) => { const r = W.stepWant(one, before.split(' ').filter(Boolean).map(midi), rules); return r && [r.midi % 12, r.mode]; };
 check('D then A on Dm7: F, between', sw('D3 A3', BW), [midi('F3') % 12, 'between']);

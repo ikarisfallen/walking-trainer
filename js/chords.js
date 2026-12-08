@@ -15,7 +15,7 @@
 
   // Rules that ask for a note of the chord. Those in ANY are met by any chord tone (1 3 5 7), those in TRIAD by the
   // root, third or fifth; the rest name one degree.
-  const ANY = ['tone', 'tonen', 'nearc', 'betw', 'ctu', 'ctd'], TRIAD = ['triad', 'triadn', 'near', 'tru', 'trd'], ONE = ['1', '3', '5', '7', 'd10'];
+  const ANY = ['tone', 'tonen', 'nearc', 'betw', 'ctu', 'ctd'], TRIAD = ['triad', 'triadn', 'near', 'betwt', 'tru', 'trd'], ONE = ['1', '3', '5', '7', 'd10'];
   const asksChord = (rule) => ANY.includes(rule) || TRIAD.includes(rule) || ONE.includes(rule);
   // Did this beat show the chord was known? b is a beat from RP.walking.analyse, ok whether the rule was met. A
   // direction or nearest rule can fail on a perfectly good chord tone (wrong way, too far), which is not a chord missed.

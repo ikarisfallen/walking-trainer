@@ -82,6 +82,9 @@ latency calibration, note detection and timing report.
 - **Chord tone, no repeat** and **triad, no repeat** are the only chord-tone rules (the plain ones were removed;
   built-in drills and saved drills that used them now use these). The
   note may not be the same pitch as the note played just before it. The same note in another octave is allowed. Going back to a note after a different one is fine.
+- **Triad note between the last two notes** (↔️🔺, also under "From the note before"): the same rule as the one
+  below with only the root, third and fifth counting, both for what lies between and for the nearest-note
+  fallback. A seventh lying between the two notes does not meet it.
 - **Chord tone between the last two notes** (a rule under "From the note before"): any chord tone lying
   strictly between the two notes before this one, in any octave. D then A on
   Dm7 asks for F. When no chord tone lies between them (or there is only one note so far), it asks for the
@@ -103,7 +106,7 @@ latency calibration, note detection and timing report.
 - **Numbers over the bar.** In step mode the bar being played shows, in blue over each beat, the degree that beat
   has to be (1 3 5 7) wherever its box names one degree; the 🎯 note over the next chord is as before.
 - **Marks for the other rules.** A box set to (any) shows **?**. Every other rule has its own mark, shown the same way and in front of its name in
-  the dropdowns: ◾ chord tone, 🔺 triad, 🧲🔺 nearest triad, 🧲◾ nearest chord tone, ↔️◾ chord tone between the last
+  the dropdowns: ◾ chord tone, 🔺 triad, 🧲🔺 nearest triad, 🧲◾ nearest chord tone, ↔️◾ chord tone and ↔️🔺 triad note between the last
   two notes; ½➡️ half step into the next note, ½↘️ from above it, ½↗️ from below it; and for the target rules an
   arrow for where the note sits against the 🎯: 🔼 a scale step above, 🔽 below, ⏫ two above, ⏬ two below, ↕️ a
   step either side, 2↕️ two steps either side, with ½ in front for a half step (½🔼 ½🔽 ½↕️).
