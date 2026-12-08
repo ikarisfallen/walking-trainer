@@ -8,6 +8,7 @@
   const LINE_H = 150;     // vertical space per system
   const LANE_ROOM = 42;   // extra space per system when the review lane is shown
   const STAVE_TOP = 50;   // room above the stave for chord symbols
+  const ICON_H = 15;      // height of a rule's icon over a beat (step mode)
   const LANE_GAP = 20;    // stave bottom line → lane top
   const LANE_H = 24;
   const NOTE_PAD = 26;    // room after the last time slot for its notehead
@@ -298,6 +299,17 @@
           `translate(${x} ${top - CHART_HEAD_ABOVE}) scale(${CHART_SCALE}) translate(${-x} ${-small.getYForLine(2)})`);
       }
 
+      // A rule's icon (RP.icons), its left edge at x and its foot on the text baseline y, in the blue of the hints.
+      // The same drawing as in the drill builder. false when there is no icon to draw (the caller then writes text).
+      const icon = (rule, target, x, y) => {
+        if (rule === undefined || rule === null || !RP.icons) return false;
+        const p = RP.icons.parts(rule, target), s = ICON_H / p.h, g = ctx.openGroup('rule-icon');
+        ctx.closeGroup();
+        if (!g || !('innerHTML' in g)) return false;
+        g.setAttribute('style', 'color:#2563eb');
+        g.innerHTML = `<g transform="translate(${x} ${y - ICON_H + 2}) scale(${s})">${p.body}</g>`;
+        return true;
+      };
       // Chord symbols on one baseline above the stave (and the rhythm), at their beat.
       ctx.save();
       ctx.setFont('Georgia', 15, 'bold');
@@ -313,13 +325,13 @@
       if (review && review.target && review.target.measure === m) {
         ctx.setFont('Arial', 12, 'bold');
         ctx.setFillStyle('#2563eb');
-        ctx.fillText(review.target.text, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18);
+        if (!icon(review.target.rule, true, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18)) ctx.fillText(review.target.text, sx(review.target.pos) - 2, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18);
       }
       // Step mode: over the bar being played, the degree each beat has to be.
       if (review && review.hints) {
         ctx.setFont('Arial', 13, 'bold');
         ctx.setFillStyle('#2563eb');
-        for (const h of review.hints) if (h.measure === m) ctx.fillText(h.text, sx(h.pos) + 1, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18);
+        for (const h of review.hints) if (h.measure === m && !icon(h.rule, false, sx(h.pos) + 1, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18)) ctx.fillText(h.text, sx(h.pos) + 1, top - (chart ? CHART_CHORD_ABOVE : 34) - lift - 18);
       }
       ctx.restore();
 

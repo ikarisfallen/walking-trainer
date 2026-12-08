@@ -88,11 +88,9 @@ latency calibration, note detection and timing report.
 - **Chord tone between the last two notes** (a rule under "From the note before"): any chord tone lying
   strictly between the two notes before this one, in any octave. D then A on
   Dm7 asks for F. When no chord tone lies between them (or there is only one note so far), it asks for the
-  nearest chord tone to the last note, like "nearest chord tone", but never the last note again. In step mode the waiting beat
-  shows which case applies, in marks: ↔️◾ (↔️🔺 for the triad rule) when a note lies between, and when none does
-  the nearest-note magnet with an arrow for the side of the last note the nearest one is on: 🧲↑, 🧲↓ or 🧲↕ for
-  either. The note itself is not given. When more than one chord tone lies between, any
-  of them is accepted.
+  nearest chord tone to the last note, like "nearest chord tone", but never the last note again. When more than one chord tone
+  lies between, any of them is accepted. In step mode the beat shows the rule's mark like any other; which case
+  applies is said in the status line once a note is played.
 - **Answer speed** (the ⏱ button, `speed.html`). In step mode every answer is timed, from the moment the note
   before it was accepted to the moment the right note arrives; wrong tries count towards the time. Each time is
   filed under the chord's root and quality, the rule in that beat's box, and where the beat sits: *on* the chord
@@ -105,12 +103,21 @@ latency calibration, note detection and timing report.
   button then appears under the step-mode switch and plays it as often as you like, until you start another go or
   make a new pattern.
 - **Numbers over the bar.** In step mode the bar being played shows, in blue over each beat, the degree that beat
-  has to be (1 3 5 7) wherever its box names one degree; the 🎯 note over the next chord is as before.
-- **Marks for the other rules.** A box set to (any) shows **?**. Every other rule has its own mark, shown the same way and in front of its name in
-  the dropdowns: ◾ chord tone, 🔺 triad, 🧲🔺 nearest triad, 🧲◾ nearest chord tone, ↔️◾ chord tone and ↔️🔺 triad note between the last
-  two notes; ½➡️ half step into the next note, ½↘️ from above it, ½↗️ from below it; and for the target rules an
-  arrow for where the note sits against the 🎯: 🔼 a scale step above, 🔽 below, ⏫ two above, ⏬ two below, ↕️ a
-  step either side, 2↕️ two steps either side, with ½ in front for a half step (½🔼 ½🔽 ½↕️).
+  has to be (1 3 5 7) wherever its box names one degree; the chord coming up after the bar shows 🎯 with the mark of
+  its first beat's box (a bullseye, then 1 or 3) when that box names one degree.
+- **The score and the drill builder show the same marks.** Each beat of the bar being played carries exactly the
+  mark its box has in the builder and the rule list (`markOf` in `js/walking.js`), with no other wording. In a bar
+  with two chords each chord takes box 1 and then the box chosen under "Rule for beat 2 of 2-chord bars", so
+  with Beat 4 chosen the four beats show the marks of boxes 1, 4, 1, 4.
+- **Icons for the rules.** Every rule has one icon, drawn by the app itself (`js/icons.js`), not an emoji or
+  a text character, so it looks the same in the drill builder, the rule list and the score, on every device and
+  in light and dark. The vocabulary: a square is a chord tone (1 3 5 7), a triangle a triad note (1 3 5), a
+  number that degree, **?** anything; a magnet in front means the nearest one, a two-way arrow between the last
+  two notes, ½ a half step; ↑ and ↓ are up and down the line; →, ↘ and ↗ lead into the very next note (either
+  side, from above, from below). For the target rules a small ring is the target with a chevron on the side the
+  note sits: above, below, two chevrons for two scale steps, one each side for either (a 2 in front for two steps
+  either side). In the score a bullseye in front marks the chord coming up. Where a drawing cannot go (screen
+  reader labels, the tests) the old text marks from `markOf` are still used.
 - **Double stops.** The rule *root + 3rd a 10th above* (group *Double stops*, mark **1+10**) asks for two notes
   plucked together: the root, and the chord's third a tenth above it (a minor tenth over a minor chord, a major
   tenth over a major or dominant one). In step mode with the microphone both notes are heard and both are drawn;

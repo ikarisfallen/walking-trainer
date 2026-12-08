@@ -272,10 +272,10 @@ const hints = (i, rules) => W.barHints(one, i, rules).map((h) => h.text).join(' 
 check('1 3 5 7 over the first bar', hints(0, ['1', '3', '5', '7']), '1 3 5 7');
 check('still the first bar on its last beat', W.barHints(one, 3, ['1', '3', '5', '7']).length, 4);
 check('a mark for the other rules, ? for (any)', hints(4, ['3', 'any', '7', 'above']), '3 ? 7 ½↘️');
-check('chord tone and half step into next', hints(0, ['tonen', 'any', 'triadn', 'chrom']), '◾ ? 🔺 ½➡️');
+check('chord tone and half step into next', hints(0, ['tonen', 'any', 'triadn', 'chrom']), '■ ? 🔺 ½➡️');
 check('the target rules', hints(0, ['tu1', 'td1', 'tu2', 'td2']), '🔼 🔽 ⏫ ⏬');
 check('half steps and either side', hints(0, ['tca', 'tcb', 'tch', 'ts1']), '½🔼 ½🔽 ½↕️ ↕️');
-check('nearest and between', hints(0, ['near', 'nearc', 'betw', 'ts2']), '🧲🔺 🧲◾ ↔️◾ 2↕️');
+check('nearest and between', hints(0, ['near', 'nearc', 'betw', 'ts2']), '🧲🔺 🧲■ ↔️■ 2↕️');
 check('every rule but (any) and the degrees has its own mark', (() => { const m = W.RULES.map((r) => r[0]).filter((c) => c !== 'any' && !/^[1-7]$/.test(c)).map((c) => W.HINT[c]); return m.every(Boolean) && new Set(m).size === m.length; })(), true);
 check('? on every beat when every box is (any)', hints(0, ['any', 'any', 'any', 'any']), '? ? ? ?');
 
@@ -460,6 +460,16 @@ check('whole notes, drill 12: up for two bars, down for two, up again', [hs(whol
 const twoHalves = thin(twoPerBar, 8);
 check('half notes with two chords in the bar: each chord uses box 1', W.analyse(twoHalves, take('D3 Db3 F3 B2 F2 B3'), { rules: ['3', '1', '5', '7'] }).beats.map((b) => b.slot), [0, 0, 0, 0, 0, 0]);
 check('and is scored against it', score(twoHalves, 'D3 Db3 F3 B2 F2 B3', ['3', '1', '5', '7']), '6/6');
+
+console.log('-- icons');
+{
+  require('../js/icons.js');
+  const I = globalThis.RP.icons, codes = W.RULES.map((r) => r[0]).concat(['tone', 'triad']);
+  check('every rule has its own drawing, not the fallback', codes.filter((c) => c !== 'any' && I.glyphs(c).join() === 'q'), []);
+  check('no two rules in the list share an icon', new Set(W.RULES.map((r) => I.glyphs(r[0]).join())).size, W.RULES.length);
+  check('built from the shared vocabulary', [I.glyphs('nearc'), I.glyphs('betwt'), I.glyphs('tca'), I.glyphs('3', true)], [['mag', 'sq'], ['lr', 'tri'], ['half', 'tu1'], ['bull', 'd3']]);
+  check('an icon is an svg of the height asked for, in one colour', [/^<svg class="rule-icon" width="[0-9.]+" height="16" /.test(I.svg('ctu', 16)), /currentColor/.test(I.svg('ctu', 16)), /#[0-9a-f]{3,6}/i.test(I.svg('ctu', 16))], [true, true, false]);
+}
 
 console.log('-- chords to work on');
 {

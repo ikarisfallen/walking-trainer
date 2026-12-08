@@ -616,7 +616,7 @@
       if (!(j === 0 || b.change || b.measure !== beats[j - 1].measure)) continue;
       const rule = ruleOf(rules, b);
       const deg = rule === 'd10' ? '1' : rule;
-      return /^[1-7]$/.test(deg) && b.known ? { index: b.index, name: rule === 'd10' ? '1+10' : ORD[deg], pcs: degreeSemis(+deg, b.tones).map((t) => mod(b.root + t, 12)) } : null;
+      return /^[1-7]$/.test(deg) && b.known ? { index: b.index, mark: markOf(rule), rule, name: rule === 'd10' ? '1+10' : ORD[deg], pcs: degreeSemis(+deg, b.tones).map((t) => mod(b.root + t, 12)) } : null;
     }
     return null;
   }
@@ -667,12 +667,15 @@
   // Step mode: what each beat of the current bar (the bar beat i is in) has to be: the degree number where the
   // rule names one degree of the chord, the rule's mark from HINT otherwise, and ? where the box is (any).
   // Returns [{ index (of the event), text: '1' | '3' | '🔼' | ... }].
+  // The one mark for a rule, used by the drill builder, the rule list and the score alike, so a box and the beat
+  // it governs always show the same thing. (The black emoji square cannot be seen on a dark page, hence ■.)
+  const markOf = (r) => (/^[1-7]$/.test(r) ? r : r === 'any' ? '?' : (HINT[r] || '').replace('◾', '■'));
   function barHints(pattern, i, rules) {
     rules = cleanRules(rules);
     const beats = beatsOf(pattern, [], shortBoxes(rules)), cur = beats[Math.max(0, i)];
     if (!cur) return [];
-    const mark = (r) => (/^[1-7]$/.test(r) ? r : r === 'any' ? '?' : HINT[r] || '');
-    return beats.filter((b) => b.measure === cur.measure && b.known && mark(ruleOf(rules, b))).map((b) => ({ index: b.index, text: mark(ruleOf(rules, b)) }));
+    const mark = markOf;
+    return beats.filter((b) => b.measure === cur.measure && b.known && mark(ruleOf(rules, b))).map((b) => ({ index: b.index, text: mark(ruleOf(rules, b)), rule: ruleOf(rules, b) })); // rule: for the icon (RP.icons)
   }
 
   // Step mode: when the beat that is waiting has the "between" rule, the note it wants, worked out from the notes
@@ -708,5 +711,5 @@
     return !!b && b.known && ruleOf(rules, b) === 'd10';
   }
 
-  RP.walking = { isDir, flipRules, wantsDouble, HINT, scalesOf, spell, answerInfo, barHints, stepWant, DRILLS, RULES, analyse, describe, cleanRules, barsIn, codes, shortBoxes, degreeName, degreeSemis, stepCheck, isTarget, isLead, upcomingTarget };
+  RP.walking = { markOf, isDir, flipRules, wantsDouble, HINT, scalesOf, spell, answerInfo, barHints, stepWant, DRILLS, RULES, analyse, describe, cleanRules, barsIn, codes, shortBoxes, degreeName, degreeSemis, stepCheck, isTarget, isLead, upcomingTarget };
 })(typeof window !== 'undefined' ? (window.RP = window.RP || {}) : (globalThis.RP = globalThis.RP || {}));

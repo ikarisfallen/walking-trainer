@@ -109,7 +109,7 @@
       RP.walking.RULES.forEach(([code, , g]) => {
         if (g && g !== group) { group = g; const h = document.createElement('div'); h.className = 'rule-group'; h.textContent = g; list.append(h); }
         const b = document.createElement('button'), m = document.createElement('span'), t = document.createElement('span');
-        b.type = 'button'; b.className = 'rule-item'; b.dataset.v = code; m.className = 'rule-item-mark'; m.textContent = ruleMark(code); t.textContent = ruleName(code);
+        b.type = 'button'; b.className = 'rule-item'; b.dataset.v = code; m.className = 'rule-item-mark'; m.innerHTML = ruleIcon(code); t.textContent = ruleName(code);
         b.append(m, t);
         // With a note selected, the rule goes to that note (which stays selected). With none, the rule itself is
         // selected and every note tapped after that gets it; tapping it again lets go of it.
@@ -362,7 +362,8 @@
   const SLASH = '<line x1="4" y1="30" x2="14" y2="20" stroke="currentColor" stroke-width="5"/><line x1="15" y1="22" x2="15" y2="2" stroke="currentColor" stroke-width="1.5"/>';
   const HOLLOW = '<polygon points="2,31 6,31 16,21 16,19 12,19 2,29" fill="none" stroke="currentColor" stroke-width="1.5"/>';
   const GLYPH = { 4: SLASH, 2: HOLLOW + '<line x1="16" y1="20" x2="16" y2="2" stroke="currentColor" stroke-width="1.5"/>', 1: HOLLOW };
-  const ruleMark = (r) => (/^[1-7]$/.test(r) ? r : r === 'any' ? '?' : (RP.walking.HINT[r] || r).replace('◾', '■')); // the black emoji square cannot be seen on a dark page
+  const ruleMark = (r) => RP.walking.markOf(r) || r; // the mark as text, for where a drawing cannot go
+  const ruleIcon = (r) => RP.icons.svg(r, 16); // the rule's icon: the same drawing the score puts over the beat
   const ruleName = (r) => (r === 'any' ? 'anything' : DEGREE[r] ? 'the ' + DEGREE[r] : (RP.walking.RULES.find((x) => x[0] === r) || [0, r])[1]);
   let brush = null, picked = -1, shownPick = -1;
   function applyRule(i, code) { settings.rules[i] = code; changed(false); }
@@ -378,7 +379,7 @@
         cell.className = 'rule-cell';
         n.type = 'button'; n.className = 'rule-note' + (i === picked ? ' sel' : ''); n.disabled = off;
         n.setAttribute('aria-label', `Bar ${bar + 1}, beat ${k + 1}: ${ruleName(r)}`);
-        n.innerHTML = `<span class="rule-mark">${ruleMark(r)}</span><svg width="19" height="30" viewBox="0 0 22 34" aria-hidden="true">${GLYPH[per]}</svg>`;
+        n.innerHTML = `<span class="rule-mark">${ruleIcon(r)}</span><svg width="19" height="30" viewBox="0 0 22 34" aria-hidden="true">${GLYPH[per]}</svg>`;
         n.onclick = () => { if (brush) applyRule(i, brush); else { picked = picked === i ? -1 : i; syncDrill(); } };
         if (brush) n.classList.add('paint');
         cell.append(n);
@@ -401,7 +402,7 @@
     $('rule-legend').classList.toggle('hidden', per !== 4 || off);
     $('short-seg').querySelectorAll('button').forEach((b) => b.classList.toggle('active', shorts.slice(0, nBars).every((x) => (x === undefined ? 3 : x) === +b.dataset.v - 1)));
     const at = (i) => `Bar ${Math.floor(i / 4) + 1} beat ${i % 4 + 1}`;
-    $('rule-cap').textContent = off ? '' : brush ? `${ruleMark(brush)}  ${ruleName(brush)}: tap every note that should use it. Tap the rule again when done.`
+    $('rule-cap').innerHTML = off ? '' : brush ? `${ruleIcon(brush)} ${ruleName(brush)}: tap every note that should use it. Tap the rule again when done.`
         : picked >= 0 ? `${at(picked)} is selected. Tap its rule below.`
           : 'Tap a note, then tap its rule below.';
   }
@@ -1059,17 +1060,14 @@
   // Redraw (soon), put the cursor on the beat that is waiting, and sound its chord when the chord is new.
   function stepShow() {
     if (!run || run.mode !== 'step') return;
-    // When the first beat of a chord has to be one degree of it, name that note over the chord that is coming up.
+    // Over the bar being played, each beat shows the mark of the box it uses: the same mark as in the drill builder
+    // and the rule list, nothing else (a bar with two chords takes box 1 and then the box chosen for beat 2 of
+    // two-chord bars, for each chord).
+    review.hints = RP.walking.barHints(run.pat, run.step.notes.length, settings.rules).map((h) => { const he = run.pat.events[h.index]; return { measure: he.measure, pos: he.pos, text: h.text, rule: h.rule }; });
+    // The chord coming up after this bar, when its first beat has to be one degree: that box's mark with a 🎯, so an
+    // approach note knows where it is going. Inside the bar being played the beat already carries its mark.
     const tg = RP.walking.upcomingTarget(run.pat, run.step.notes.length, settings.rules), te = tg && run.pat.events[tg.index];
-    review.target = tg ? { measure: te.measure, pos: te.pos, text: '🎯' + tg.name } : null;
-    // And over the bar being played, the degree each of its beats has to be (1 3 5 7), where the box names one.
-    review.hints = RP.walking.barHints(run.pat, run.step.notes.length, settings.rules).map((h) => { const he = run.pat.events[h.index]; return { measure: he.measure, pos: he.pos, text: h.text }; })
-      .filter((h) => !(review.target && review.target.measure === h.measure && review.target.pos === h.pos));
-    // The "between" rules: over the beat that is waiting, show which case it is (not the note itself), in the same
-    // marks as everywhere else: the rule's own mark when a note lies between, and when none does the nearest-note magnet
-    // mark with an arrow for the side the nearest one is on.
-    const bw = RP.walking.stepWant(run.pat, run.step.notes, settings.rules);
-    if (bw) { const be = run.pat.events[bw.index]; review.hints = review.hints.filter((h) => !(h.measure === be.measure && h.pos === be.pos)); review.hints.push({ measure: be.measure, pos: be.pos, text: bw.mode !== 'between' ? '🧲' + (bw.side === 'either' ? '↕' : bw.side === 'above' ? '↑' : '↓') : RP.walking.HINT[bw.triad ? 'betwt' : 'betw'] }); }
+    review.target = tg && !review.hints.some((h) => h.measure === te.measure && h.pos === te.pos) ? { measure: te.measure, pos: te.pos, text: '🎯' + tg.mark, rule: tg.rule } : null;
     stepPaintSoon();
     const st = run.step, e = stepEvents(run.pat)[st.notes.length];
     if (!e) return;
