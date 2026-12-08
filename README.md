@@ -88,10 +88,11 @@ latency calibration, note detection and timing report.
 - **Chord tone between the last two notes** (a rule under "From the note before"): any chord tone lying
   strictly between the two notes before this one, in any octave. D then A on
   Dm7 asks for F. When no chord tone lies between them (or there is only one note so far), it asks for the
-  nearest chord tone to the last note, like "nearest chord tone", but never the last note again. In step mode the waiting beat is labelled in
-  blue "between" or "none between: nearest above" (or "below", or "above or below"), to say which case applies
-  and which side of the last note the nearest chord tone is on; the note itself is not given. When
-  more than one chord tone lies between, any of them is accepted and it reads "between (any of 2)".
+  nearest chord tone to the last note, like "nearest chord tone", but never the last note again. In step mode the waiting beat
+  shows which case applies, in marks: ↔️◾ (↔️🔺 for the triad rule) when a note lies between, and when none does
+  the nearest-note magnet with an arrow for the side of the last note the nearest one is on: 🧲↑, 🧲↓ or 🧲↕ for
+  either. The note itself is not given. When more than one chord tone lies between, any
+  of them is accepted.
 - **Answer speed** (the ⏱ button, `speed.html`). In step mode every answer is timed, from the moment the note
   before it was accepted to the moment the right note arrives; wrong tries count towards the time. Each time is
   filed under the chord's root and quality, the rule in that beat's box, and where the beat sits: *on* the chord

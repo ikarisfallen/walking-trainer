@@ -1065,9 +1065,11 @@
     // And over the bar being played, the degree each of its beats has to be (1 3 5 7), where the box names one.
     review.hints = RP.walking.barHints(run.pat, run.step.notes.length, settings.rules).map((h) => { const he = run.pat.events[h.index]; return { measure: he.measure, pos: he.pos, text: h.text }; })
       .filter((h) => !(review.target && review.target.measure === h.measure && review.target.pos === h.pos));
-    // The "between" rule: over the beat that is waiting, say which case it is (not the note itself).
+    // The "between" rules: over the beat that is waiting, show which case it is (not the note itself), in the same
+    // marks as everywhere else: the rule's own mark when a note lies between, and when none does the nearest-note magnet
+    // mark with an arrow for the side the nearest one is on.
     const bw = RP.walking.stepWant(run.pat, run.step.notes, settings.rules);
-    if (bw) { const be = run.pat.events[bw.index]; review.hints = review.hints.filter((h) => !(h.measure === be.measure && h.pos === be.pos)); review.hints.push({ measure: be.measure, pos: be.pos, text: bw.mode !== 'between' ? `none between: nearest ${bw.side === 'either' ? 'above or below' : bw.side}` : bw.count > 1 ? `between (any of ${bw.count})` : 'between' }); }
+    if (bw) { const be = run.pat.events[bw.index]; review.hints = review.hints.filter((h) => !(h.measure === be.measure && h.pos === be.pos)); review.hints.push({ measure: be.measure, pos: be.pos, text: bw.mode !== 'between' ? '🧲' + (bw.side === 'either' ? '↕' : bw.side === 'above' ? '↑' : '↓') : RP.walking.HINT[bw.triad ? 'betwt' : 'betw'] }); }
     stepPaintSoon();
     const st = run.step, e = stepEvents(run.pat)[st.notes.length];
     if (!e) return;

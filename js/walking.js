@@ -698,7 +698,7 @@
       const up = reach(1), down = reach(-1), lim = Math.max(2, Math.min(up, down));
       side = up <= lim && down <= lim ? 'either' : up <= lim ? 'above' : 'below';
     }
-    return { index: b.index, midi: r.want, mode: r.mode, count: r.count || 0, last: evs[i - 1].index, side };
+    return { index: b.index, midi: r.want, mode: r.mode, count: r.count || 0, last: evs[i - 1].index, side, triad: tri };
   }
 
   // Step mode: does the beat that is waiting (after i accepted notes) ask for a double stop?
